@@ -1,0 +1,11 @@
+# Build output and the built app (local files)
+/target/
+/cs2-rpc.exe
+__pycache__/
+*.pyc
+
+# Local config and saved state (machine-specific)
+/config.json
+/options.json
+/routes.json
+/presets.json

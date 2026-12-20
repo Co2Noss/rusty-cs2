@@ -1,0 +1,10 @@
+{
+  "close_to_tray": false,
+  "discord_client_id": "",
+  "large_image": "",
+  "minimize_to_tray": false,
+  "port": 30120,
+  "show_stats": true,
+  "start_minimized": false,
+  "use_art_assets": true
+}
