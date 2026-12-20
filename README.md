@@ -50,17 +50,8 @@ the map and mode appear when the match loads.
 3. On the **General Information** page, copy the **Application ID** (a long
    number).
 4. Copy `config.example.json` to `config.json` (if you do not have one yet)
-   and put that number in `discord_client_id`:
-
-```json
-{
-  "discord_client_id": "123456789012345678",
-  "port": 30120,
-  "show_stats": true,
-  "use_art_assets": true,
-  "large_image": ""
-}
-```
+   and put that number in `discord_client_id`. The example file lists all
+   settings with their default values.
 
 You do not need a bot, a token, or to invite the app to a server. In the Rust
 GUI you can also paste the Application ID into the **Client Application ID**
@@ -170,9 +161,24 @@ Rust is installed in `%USERPROFILE%\.cargo\bin`. If `cargo` is not found in a
 new terminal, add that folder to your PATH, or call
 `%USERPROFILE%\.cargo\bin\cargo.exe` directly.
 
-A ready-to-run `cs2-rpc.exe` is in the project folder, next to `config.json`.
-Double-click it to open the **RustRPC — CS2 Rich Presence Controller** window.
-No console window opens.
+The repository holds the source and the assets. `cs2-rpc.exe`, `target/`,
+`config.json`, `options.json` and `routes.json` are local files and are not in
+it. If you have a built `cs2-rpc.exe` and `config.json` in the project folder,
+double-click the exe to open the **RustRPC — CS2 Rich Presence Controller**
+window. No console window opens.
+
+From a fresh clone, build the exe first. You need Rust and the Microsoft C++
+Build Tools with the Windows SDK (for `rc.exe`, which embeds the icon).
+
+```bash
+git clone https://github.com/Co2Noss/rusty-cs2
+cd rusty-cs2
+cp config.example.json config.json
+cargo build --release
+cp target/release/cs2-rpc.exe cs2-rpc.exe
+```
+
+Then put your Discord Application ID in the new `config.json` (section 1).
 
 The window has its own title bar (the Windows title bar is off). Drag the
 empty part of the title bar to move the window, double-click it to maximize
@@ -340,11 +346,6 @@ scripts, then rebuild.
 
 If you use `cmd.exe` instead of Git Bash, the second line is
 `copy /Y target\release\cs2-rpc.exe cs2-rpc.exe`.
-
-The repository holds the source and the assets. `cs2-rpc.exe`, `target/`,
-`config.json`, `options.json` and `routes.json` are local files and are not in
-it. From a fresh clone, copy `config.example.json` to `config.json` and put in
-your Discord Application ID (section 1) before the first start.
 
 To check status, open <http://127.0.0.1:30120> in a browser.
 

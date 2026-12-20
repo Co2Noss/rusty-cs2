@@ -9,3 +9,7 @@ __pycache__/
 /options.json
 /routes.json
 /presets.json
+
+# Editor / tool folders (local only)
+/.freebuff/
+/.cloud-attachments/
