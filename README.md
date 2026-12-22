@@ -130,7 +130,7 @@ Or grab the latest `cs2-rpc.exe` from the [Releases page](https://github.com/Co2
 The release workflow uploads each new `cs2-rpc.exe` to VirusTotal and updates the result, chart, and engine table below. If the executable hash has not changed, it keeps the recorded result and only updates the release tag.
 
 <!-- virustotal:start -->
-Latest release **v0.3.0**: VirusTotal reports **1 malicious and 0 suspicious detections out of 74 engines** for `cs2-rpc.exe` (69 undetected, 4 type-unsupported; scanned 2026-12-22). [View the VirusTotal report](https://www.virustotal.com/gui/file/49df916d01e48feb0eda23f0d2554eb984238c0ae6e83d6ac74e9e673e53e766).
+Latest release **v0.3.0**: VirusTotal reports **1 malicious and 0 suspicious detections out of 74 engines** for `cs2-rpc.exe` (69 undetected, 4 type-unsupported; scanned 2026-12-22). [View the VirusTotal report](https://www.virustotal.com/gui/file/e34cf7972d1808eeb07a81ea86276a8545e83abff2eccff53539766aea605cac).
 
 ```mermaid
 pie showData
