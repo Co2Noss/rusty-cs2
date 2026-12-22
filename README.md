@@ -8,7 +8,7 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
 [![Windows 10/11 x64](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4)](#-requirements)
-[![Website](https://img.shields.io/badge/website-Pages%20pending-lightgrey)](#-website)
+[![Website](https://img.shields.io/badge/website-co2noss.github.io%2Frusty-cs2-2ea44f)](https://co2noss.github.io/rusty-cs2/)
 
 Shows your Counter-Strike 2 map, round, score, side, bomb, HP, weapon, and match stats in Discord, with map art and a team badge. One small Rust `.exe`: no installer, no ads, no telemetry, and no memory reading.
 
@@ -124,8 +124,6 @@ Invoke-WebRequest https://github.com/Co2Noss/rusty-cs2/releases/latest/download/
 ```
 
 Or grab the latest `cs2-rpc.exe` from the [Releases page](https://github.com/Co2Noss/rusty-cs2/releases/latest). Each release also attaches `gamestate_integration_rpc.cfg` and `config.example.json`. Every release is built from source by the workflow in `.github/workflows/windows-build.yml`. Put the `.exe` next to `config.json` and follow the setup steps below.
-
-> The repository is private at this time. Release downloads work for accounts with repository access. The website is built from this repository; see [Website](#-website).
 
 ## 🛡️ VirusTotal
 
@@ -460,7 +458,7 @@ The project website source lives in `site/` and follows the same pattern as [Fer
 
 To check the README parsing that the site relies on, run `node site/test_readme.mjs`. To build the site locally, run `node site/build.mjs` with Node.js 18 or newer (no packages needed), then open `_site/index.html`. Git ignores the built `_site/` folder.
 
-Deployment uses `.github/workflows/pages.yml` (GitHub Pages, source **GitHub Actions**). The workflow rebuilds the site when changes reach `main` (app source, `Cargo.toml`, `README.md`, `CONTRIBUTING.md`, `assets/`, `docs/screenshots/`, or `site/`), when the Windows build workflow finishes, and when a release is published. GitHub Pages for a **private** repository needs a GitHub plan that supports it, or a public repository. While Pages is not available, the workflow still builds `_site/` and uploads it as a workflow artifact, and the deploy job is skipped. Once Pages is enabled with the **GitHub Actions** source, the site is served at <https://co2noss.github.io/rusty-cs2/>.
+Deployment uses `.github/workflows/pages.yml` (GitHub Pages, source **GitHub Actions**). The workflow rebuilds the site when changes reach `main` (app source, `Cargo.toml`, `README.md`, `CONTRIBUTING.md`, `assets/`, `docs/screenshots/`, or `site/`), when the Windows build workflow finishes, and when a release is published. The live site is <https://co2noss.github.io/rusty-cs2/>. If Pages is not enabled with the **GitHub Actions** source, the workflow still builds `_site/` and uploads it as a workflow artifact, and the deploy job is skipped.
 
 ## 🧪 Testing
 
@@ -495,7 +493,7 @@ python .github/scripts/test_virustotal_release.py
 - The `.cfg` requests only the blocks listed in [Why the CS2 config file is safe](#-why-the-cs2-config-file-is-safe) and posts to `127.0.0.1` only. It asks for your own state and weapons, map round history, and the spectator / GOTV blocks (empty while you play). It does not ask for world positions, grenades, or remote URLs.
 - Firewall rules from **Route Options** are outbound block rules for Valve relay IP addresses only, in the group `RustRPC Route`, applied only after you click the button and approve the Windows UAC prompt.
 - Never share `config.json`, `options.json`, or `routes.json` with others: they hold your Discord Application ID and local route data.
-- The repository is private. Do not commit `config.json`, `options.json`, `routes.json`, `presets.json`, `cs2-rpc.exe`, `.env`, or build output.
+- Do not commit `config.json`, `options.json`, `routes.json`, `presets.json`, `cs2-rpc.exe`, `.env`, or build output.
 
 <details>
 <summary><strong>Project structure</strong></summary>

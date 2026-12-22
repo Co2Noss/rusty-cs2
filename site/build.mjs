@@ -711,7 +711,7 @@ const downloadSection = `<section class="section" id="download" aria-labelledby=
             <span class="download-links"><a href="${escapeHtml(releaseUrl)}" target="_blank" rel="noopener noreferrer">Release on GitHub ${icon('external')}</a><span class="dot-sep">·</span><a href="${escapeHtml(links.releases)}" target="_blank" rel="noopener noreferrer">All releases</a></span>
           </div>
         </div>
-        <p class="section-note">${icon('info')}<span>The repository is private at this time, so the release links work for accounts with repository access. The website source, README, and license stay in the same repository.</span></p>
+        <p class="section-note">${icon('info')}<span>RustRPC is free and open source under GPL-3.0. The website source, README, and license live in the same repository.</span></p>
         ${releaseNotesHtml}
         <ul class="req-list">
           <li>${icon('check')}<span>Windows 10 or 11 (64-bit) with a working OpenGL driver.</span></li>

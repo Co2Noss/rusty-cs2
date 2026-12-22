@@ -65,7 +65,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub Pages is not enabled for this repository with the GitHub Actions source. The site was built and uploaded as a workflow artifact, but deploy is skipped. GitHub Pages for a private repository needs a plan that supports it, or a public repository. If Pages is enabled from a branch, set its source to GitHub Actions."
+            echo "::notice::GitHub Pages is not enabled for this repository with the GitHub Actions source. The site was built and uploaded as a workflow artifact, but deploy is skipped. Enable Pages with the GitHub Actions source to deploy the site."
           fi
 
       - name: Configure GitHub Pages

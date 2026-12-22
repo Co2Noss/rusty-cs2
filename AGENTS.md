@@ -18,8 +18,9 @@ around a rule.
   compare pings through NordVPN.
 - A Python command-line version (`cs2_rpc.py`, `pypresence`) shares
   `config.json` and the GSI `.cfg` file with the Rust app. Use one at a time.
-- Repository: private GitHub repo `Co2Noss/rusty-cs2`, branch `main`. The
-  installed app is `cs2-rpc.exe` next to `config.json` in the project folder.
+- Repository: public GitHub repo `Co2Noss/rusty-cs2`, branch `main` (the
+  owner made it public on 2026-12-22). The installed app is `cs2-rpc.exe`
+  next to `config.json` in the project folder.
   The owner asked for GitHub Actions releases: `.github/workflows/windows-build.yml`
   publishes tag `v<version>` on `main` and uploads the released `cs2-rpc.exe`
   to VirusTotal with the `VT_API_KEY` repository secret.
@@ -115,7 +116,10 @@ around a rule.
   - `presets.json` — older file, not read by current code
 - Never commit them, paste them into code, tests, docs, or issues, or print
   secrets. Use `config.example.json` and the placeholder ID
-  `123456789012345678` in code, tests, and examples.
+  `123456789012345678` in code, tests, and examples. The public history must
+  stay free of the real Discord Application ID, tokens, personal paths, and
+  other private data. Never put them in commits, tags, workflow logs, release
+  notes, or issues. If one leaks, tell the owner before any push.
 - Never edit, reset, or delete the user's real `config.json`, `options.json`,
   or `routes.json`, their firewall rules, or their NordVPN state while you
   test. Write test files to the system temp folder (for example `%TEMP%`) and
@@ -128,15 +132,15 @@ around a rule.
   ignores the three tray keys.
 - When you add or change a `config.json` key, update `config.example.json`
   (with a safe default) and the config table in `README.md` too.
-- The repo must stay private. Never change repository visibility, add
-  collaborators, or add remotes unless the owner asks. The owner asked for
-  releases and the website: `.github/workflows/windows-build.yml` publishes
-  `v<version>` releases from `main`, `.github/workflows/test-build-scan.yml`
-  scans test builds, and `.github/workflows/pages.yml` builds and deploys the
-  website. Do not add other CI workflows, other secrets, or other uploads.
-  Never commit or push unless the owner asks. Never force-push, rewrite
-  pushed history, or run `git reset --hard` / `git clean -fdx` on a dirty
-  tree.
+- The repo is public. Never change repository visibility, add collaborators,
+  or add remotes unless the owner asks. The owner asked for releases and the
+  website: `.github/workflows/windows-build.yml` publishes `v<version>`
+  releases from `main`, `.github/workflows/test-build-scan.yml` scans test
+  builds, and `.github/workflows/pages.yml` builds and deploys the website.
+  Do not add other CI workflows, other secrets, or other uploads. Never
+  commit or push unless the owner asks. Never force-push, rewrite pushed
+  history, or run `git reset --hard` / `git clean -fdx` on a dirty tree
+  unless the owner asks.
 - Never commit `.freebuff/`, `.cloud-attachments/`, `target/`, `cs2-rpc.exe`,
   `_site/`, `__pycache__/`, or `*.pyc`. Check `git status` and `git diff`
   before you stage anything.
@@ -171,7 +175,7 @@ around a rule.
 | `site/` | Website source: `build.mjs`, `test_readme.mjs`, `content.json`, `lib/`, `static/`, `media/`. Dependency-free Node.js build only; no npm packages, analytics, cookies, trackers, external fonts, CDNs, or third-party scripts; the theme choice stays in browser `localStorage`. Feature cards come from `###` headings under **Features** in `README.md`; the two About cards come from `Why the Name RustRPC?` and `Why the CS2 config file is safe`; releases come from the GitHub Releases API; links, summaries, icons, and captions live in `site/content.json`. Keep asset URLs relative so the site works under `/rusty-cs2/`. Escape README and API text. No screenshots are committed now; any added to `docs/screenshots/` or clips in `site/media/` must be sanitized (no user names, profile paths, IPs, tokens) per the rules above. |
 | `.github/workflows/windows-build.yml` | Pushes and manual starts on `windows-latest`: runs `cargo test --release --locked` and `cargo build --release --locked`, uploads the `cs2-rpc-windows-x64` artifact. On `main`, publishes tag `v<version>` from `Cargo.toml` as a GitHub Release titled `RustRPC v<version>` with `cs2-rpc.exe`, `gamestate_integration_rpc.cfg`, and `config.example.json`; then the `virustotal` job downloads the released `cs2-rpc.exe`, uploads it to VirusTotal with the `VT_API_KEY` secret, updates only the marked VirusTotal section of `README.md`, and pushes that commit as `github-actions[bot]`. Never upload pull-request or non-main artifacts to VirusTotal. A missing or failing scan must not block the published release. A per-ref `concurrency` group serializes runs so two pushes cannot race on the release tag. |
 | `.github/workflows/test-build-scan.yml` | Manual `workflow_dispatch` on `main` only: builds release-profile variants (`stripped`, `no-strip`, `no-lto`), uploads each `cs2-rpc.exe` to VirusTotal with `VT_API_KEY`, prints counts, flagging engines, and SHA-256 to the log and step summary. Never publishes releases and never edits `README.md`. |
-| `.github/workflows/pages.yml` | Builds and deploys the website: runs `node site/test_readme.mjs` and `node site/build.mjs`, uploads the `_site` Pages artifact, and deploys with the official Pages actions only when `gh api repos/<repo>/pages` reports `build_type` `workflow` (GitHub Actions source; the private repo on the current plan cannot enable Pages, so the deploy job is skipped and the build still stays green). Uses only the built-in `GITHUB_TOKEN`. Do not change repository visibility to enable Pages. |
+| `.github/workflows/pages.yml` | Builds and deploys the website: runs `node site/test_readme.mjs` and `node site/build.mjs`, uploads the `_site` Pages artifact, and deploys with the official Pages actions only when `gh api repos/<repo>/pages` reports `build_type` `workflow` (GitHub Actions source; Pages is enabled for this public repo, and if it is off or uses a branch source the deploy job is skipped and the build still stays green). Uses only the built-in `GITHUB_TOKEN`. Do not change repository visibility to enable Pages. |
 | `.github/scripts/virustotal_release.py`, `virustotal_test_scan.py`, `test_virustotal_release.py` | Stdlib-only Python: VirusTotal upload, analysis polling, flagging-engine lookup, README result, chart, and engine table update between the `<!-- virustotal:start -->` / `<!-- virustotal:end -->` markers, test-build variant scans, and offline tests. Read the key only from `VT_API_KEY`; never print, log, or commit it. Upload only the released `cs2-rpc.exe` or workflow-built test variants. Poll within public API limits, reuse the recorded result for an unchanged SHA-256 (retag only), never hide a failed or flagged scan, show real counts as a Mermaid pie chart and flagging engines with escaped trimmed labels, and never present a finding label as a confirmed malware family. Keep tests offline and deterministic. |
 | `README.md` | User documentation. Keep claims true: GSI does not report matchmaking; `team_spec` and `Rush` are best guesses; the GSI safety section states documented facts and cites sources, and must not claim an official Valve no-ban guarantee. Keep exactly one `virustotal:start` and one `virustotal:end` marker. Keep the Website and release sections aligned with `site/` and `.github/workflows/`. |
 | `CONTRIBUTING.md`, `LICENSE` | Contribution guide linked from the site, and the GNU GPL v3 text. Do not edit `LICENSE`. |
@@ -287,9 +291,8 @@ Invariants:
   the README VirusTotal section after the run; never print the key.
 - VirusTotal script tests: `python .github/scripts/test_virustotal_release.py`.
 - Website: `node site/test_readme.mjs` and `node site/build.mjs` (Node 18+;
-  Bun can run the same `.mjs` files). Open `_site/index.html`. GitHub Pages
-  for a private repository needs a plan that supports it or a public repo;
-  never flip the repository to public just to deploy the site.
+  Bun can run the same `.mjs` files). Open `_site/index.html`. The live site
+  is <https://co2noss.github.io/rusty-cs2/> (GitHub Pages, Actions source).
 - Deploy (only when the owner asks to rebuild or install, or the change needs
   the installed exe):
   1. Stop the running app:
