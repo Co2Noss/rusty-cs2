@@ -36,13 +36,7 @@ pub const MAP_ASSETS: [&str; 8] = [
     "de_vertigo",
     "rush_001",
 ];
-pub const UI_ASSETS: [&str; 5] = [
-    "cs2_menu",
-    "team_ct",
-    "team_t",
-    "team_spec",
-    "mode_premier",
-];
+pub const UI_ASSETS: [&str; 5] = ["cs2_menu", "team_ct", "team_t", "team_spec", "mode_premier"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -123,7 +117,10 @@ pub fn load_config_lenient(path: &Path) -> (Config, Option<String>) {
         Err(e) => {
             return (
                 Config::default(),
-                Some(format!("Config file is not valid JSON: {} ({e})", path.display())),
+                Some(format!(
+                    "Config file is not valid JSON: {} ({e})",
+                    path.display()
+                )),
             )
         }
     };
@@ -154,7 +151,10 @@ pub fn load_config_lenient(path: &Path) -> (Config, Option<String>) {
             }
         },
     };
-    let show_stats = obj.get("show_stats").and_then(|v| v.as_bool()).unwrap_or(true);
+    let show_stats = obj
+        .get("show_stats")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
     let use_art_assets = obj
         .get("use_art_assets")
         .and_then(|v| v.as_bool())
@@ -211,6 +211,72 @@ pub struct ButtonInfo {
     pub url: String,
 }
 
+/// One selectable piece of card text. The id is stored in options.json
+/// (`details_parts` / `state_parts`); the text is the current value from CS2.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardPart {
+    pub id: &'static str,
+    pub text: String,
+}
+
+/// The two text lines of a Discord Rich Presence card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardLine {
+    Details,
+    State,
+}
+
+/// Describes one selectable card part for the GUI picker.
+#[derive(Clone, Copy, Debug)]
+pub struct PartSpec {
+    pub id: &'static str,
+    pub line: CardLine,
+    pub label: &'static str,
+    pub hint: &'static str,
+    pub default_on: bool,
+    pub needs_spectator: bool,
+}
+
+/// Every card part the app can show, in display order per line.
+pub const PART_SPECS: &[PartSpec] = &[
+    PartSpec { id: "map", line: CardLine::Details, label: "Map name", hint: "Map name from CS2. Also picks the map art.", default_on: true, needs_spectator: false },
+    PartSpec { id: "round", line: CardLine::Details, label: "Round number", hint: "Current round, for example Round 14. Hidden in warmup and game over.", default_on: true, needs_spectator: false },
+    PartSpec { id: "score", line: CardLine::Details, label: "Team score", hint: "Round score: CT on the left, T on the right.", default_on: true, needs_spectator: false },
+    PartSpec { id: "team_names", line: CardLine::Details, label: "Team names and flags", hint: "Custom team names and country flags, when CS2 sends them.", default_on: false, needs_spectator: false },
+    PartSpec { id: "series", line: CardLine::Details, label: "Series score", hint: "Maps won in the series (matches_won_this_series), when above 0.", default_on: false, needs_spectator: false },
+    PartSpec { id: "timeouts", line: CardLine::Details, label: "Timeouts left", hint: "Tactical timeouts left for each team, when above 0.", default_on: false, needs_spectator: false },
+    PartSpec { id: "spectated", line: CardLine::State, label: "Spectated player", hint: "The player you watch in spectator or GOTV mode.", default_on: true, needs_spectator: true },
+    PartSpec { id: "side", line: CardLine::State, label: "Side", hint: "CT or T. In spectator mode, the side of the player you watch.", default_on: true, needs_spectator: false },
+    PartSpec { id: "mode", line: CardLine::State, label: "Game mode", hint: "Premier, Competitive, Wingman, and so on.", default_on: true, needs_spectator: false },
+    PartSpec { id: "phase", line: CardLine::State, label: "Round phase", hint: "Live, Freeze time, Round over, and so on.", default_on: true, needs_spectator: false },
+    PartSpec { id: "round_winner", line: CardLine::State, label: "Round winner", hint: "CT or T win the round, when a round ends.", default_on: true, needs_spectator: false },
+    PartSpec { id: "bomb", line: CardLine::State, label: "Bomb state", hint: "Bomb planted, defused or exploded. Adds the timer and carrier when spectator data is available.", default_on: true, needs_spectator: false },
+    PartSpec { id: "health", line: CardLine::State, label: "Health (HP)", hint: "HP while alive, or Dead when a live round has no health data.", default_on: true, needs_spectator: false },
+    PartSpec { id: "armor", line: CardLine::State, label: "Armor and helmet", hint: "Armor value and helmet from player_state.", default_on: false, needs_spectator: false },
+    PartSpec { id: "kit", line: CardLine::State, label: "Defuse kit", hint: "Shows Defuse kit when you carry one.", default_on: false, needs_spectator: false },
+    PartSpec { id: "weapon", line: CardLine::State, label: "Active weapon", hint: "The weapon in your hands, for example AK-47.", default_on: true, needs_spectator: false },
+    PartSpec { id: "ammo", line: CardLine::State, label: "Ammo", hint: "Clip and reserve ammo of the active weapon.", default_on: false, needs_spectator: false },
+    PartSpec { id: "round_kills", line: CardLine::State, label: "Kills this round", hint: "Kills in the current round, when above 0. Adds headshots.", default_on: false, needs_spectator: false },
+    PartSpec { id: "round_damage", line: CardLine::State, label: "Damage this round", hint: "Damage dealt in the current round, when above 0.", default_on: false, needs_spectator: false },
+    PartSpec { id: "kda", line: CardLine::State, label: "Match KDA", hint: "Kills / deaths / assists. Also needs Show KDA stats in Settings.", default_on: true, needs_spectator: false },
+    PartSpec { id: "mvp", line: CardLine::State, label: "MVP count", hint: "Round MVPs this match, when above 0.", default_on: true, needs_spectator: false },
+    PartSpec { id: "match_score", line: CardLine::State, label: "Match score", hint: "Score points from player_match_stats, when above 0.", default_on: false, needs_spectator: false },
+    PartSpec { id: "money", line: CardLine::State, label: "Money", hint: "Cash on hand from player_state.", default_on: false, needs_spectator: false },
+    PartSpec { id: "equip", line: CardLine::State, label: "Equipment value", hint: "Value of your gear this round, when above 0.", default_on: false, needs_spectator: false },
+    PartSpec { id: "time_left", line: CardLine::State, label: "Phase timer", hint: "Time left in the current phase. Needs phase_countdowns (spectator or GOTV).", default_on: false, needs_spectator: true },
+    PartSpec { id: "round_history", line: CardLine::State, label: "Round history", hint: "Winners of the last 5 rounds from map.round_wins.", default_on: false, needs_spectator: false },
+    PartSpec { id: "tournament", line: CardLine::State, label: "Tournament event", hint: "Event and stage names from tournamentdraft.", default_on: false, needs_spectator: false },
+];
+
+/// The default checked part ids for one line.
+pub fn default_parts(line: CardLine) -> Vec<String> {
+    PART_SPECS
+        .iter()
+        .filter(|spec| spec.line == line && spec.default_on)
+        .map(|spec| spec.id.to_string())
+        .collect()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Presence {
     pub details: String,
@@ -221,6 +287,10 @@ pub struct Presence {
     pub small_image: Option<String>,
     pub small_text: Option<String>,
     pub buttons: Vec<ButtonInfo>,
+    /// Text parts for the Details line, in display order (live GSI only).
+    pub details_parts: Vec<CardPart>,
+    /// Text parts for the State line, in display order (live GSI only).
+    pub state_parts: Vec<CardPart>,
 }
 
 impl Presence {
@@ -253,6 +323,10 @@ pub struct LiveOptions {
     pub small_image: ImageOverride,
     pub small_text: String,
     pub buttons: Vec<ButtonInfo>,
+    /// None = default parts. Some(ids) = show only these parts, in card order.
+    pub details_parts: Option<Vec<String>>,
+    /// None = default parts. Some(ids) = show only these parts, in card order.
+    pub state_parts: Option<Vec<String>>,
 }
 
 impl Default for LiveOptions {
@@ -264,6 +338,8 @@ impl Default for LiveOptions {
             small_image: ImageOverride::Auto,
             small_text: String::new(),
             buttons: Vec::new(),
+            details_parts: None,
+            state_parts: None,
         }
     }
 }
@@ -337,16 +413,63 @@ pub fn apply_live_options(detected: &Presence, options: &LiveOptions) -> Presenc
         })
         .collect();
 
+    let (details, state) = compose_detected_lines(detected, options);
     Presence {
-        details: detected.details.clone(),
-        state: detected.state.clone(),
-        start: if options.show_timer { detected.start } else { None },
+        details,
+        state,
+        start: if options.show_timer {
+            detected.start
+        } else {
+            None
+        },
         large_image,
         large_text,
         small_image,
         small_text,
         buttons,
+        // Only the composed text goes to Discord; the parts stay on the
+        // detected presence so unchanged text does not cause a new update.
+        details_parts: Vec::new(),
+        state_parts: Vec::new(),
     }
+}
+
+/// Joins the checked part texts in card order.
+fn join_selected(parts: &[CardPart], selected: &[String]) -> String {
+    parts
+        .iter()
+        .filter(|part| selected.iter().any(|id| id == part.id))
+        .map(|part| part.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// Details and State for the live card. `None` part picks keep the detected
+/// default text. A manual presence has no parts, so its text stays as given.
+fn compose_detected_lines(detected: &Presence, options: &LiveOptions) -> (String, Option<String>) {
+    let details = match &options.details_parts {
+        Some(selected) if !detected.details_parts.is_empty() => {
+            let text = join_selected(&detected.details_parts, selected);
+            if text.is_empty() {
+                "Counter-Strike 2".to_string()
+            } else {
+                clip(&text)
+            }
+        }
+        _ => detected.details.clone(),
+    };
+    let state = match &options.state_parts {
+        Some(selected) if !detected.state_parts.is_empty() => {
+            let text = join_selected(&detected.state_parts, selected);
+            if text.is_empty() {
+                None
+            } else {
+                Some(clip(&text))
+            }
+        }
+        _ => detected.state.clone(),
+    };
+    (details, state)
 }
 
 pub struct PresenceState {
@@ -355,6 +478,9 @@ pub struct PresenceState {
     use_art_assets: bool,
     map_name: Option<String>,
     started_at: Option<i64>,
+    /// True after CS2 has sent a player.state block in this session, so a
+    /// missing state means the player is dead, not that the cfg is old.
+    saw_state: bool,
 }
 
 impl PresenceState {
@@ -365,6 +491,7 @@ impl PresenceState {
             use_art_assets,
             map_name: None,
             started_at: None,
+            saw_state: false,
         }
     }
 
@@ -377,74 +504,428 @@ impl PresenceState {
     pub fn reset(&mut self) {
         self.map_name = None;
         self.started_at = None;
+        self.saw_state = false;
     }
 
     pub fn from_gsi(&mut self, data: &Value) -> Presence {
         let map_info = object_at(data, "map");
         let round_info = object_at(data, "round");
         let player = object_at(data, "player");
+        let bomb_info = object_at(data, "bomb");
+        let countdowns = object_at(data, "phase_countdowns");
+        let allplayers = object_at(data, "allplayers")
+            .filter(|v| v.as_object().map(|o| !o.is_empty()).unwrap_or(false));
 
         let map_name = str_at(map_info, "name").unwrap_or("").to_string();
         let display_name = display_map_name(&map_name);
         if self.map_name.as_deref() != Some(map_name.as_str()) {
-            self.started_at = if map_name.is_empty() { None } else { Some(unix_now()) };
+            self.started_at = if map_name.is_empty() {
+                None
+            } else {
+                Some(unix_now())
+            };
             self.map_name = Some(map_name.clone());
         }
 
-        let details = if map_name.is_empty() {
-            "In main menu".to_string()
+        // Spectator / GOTV: `allplayers` holds the players you can watch and
+        // `player.spectarget` is the SteamID (or "free") you watch now.
+        let spectarget = str_at(player, "spectarget")
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let spectating = allplayers.is_some() && !spectarget.is_empty();
+        let observed = if spectating && spectarget != "free" {
+            allplayers
+                .and_then(|a| a.get(&spectarget))
+                .filter(|v| v.is_object())
         } else {
-            let ct_score = num_at(child_at(map_info, "team_ct"), "score");
-            let t_score = num_at(child_at(map_info, "team_t"), "score");
-            match (ct_score, t_score) {
-                (Some(ct), Some(t)) => {
-                    format!("{} · CT {} - {} T", display_name, fmt_score(ct), fmt_score(t))
-                }
-                _ => display_name.to_string(),
-            }
+            None
         };
-
-        let mode = str_at(map_info, "mode").unwrap_or("").to_lowercase();
-        let team = str_at(player, "team");
-        let map_key = map_name.to_lowercase();
-
-        let mut parts: Vec<String> = Vec::new();
-        if let Some(side) = team {
-            if side == "CT" || side == "T" {
-                parts.push(side.to_string());
+        // When the watched SteamID is not in `allplayers`, some GSI builds
+        // put the watched player in the raw `player` block instead. Use it
+        // only when its steamid matches the target, never the observer.
+        let target = observed.or_else(|| {
+            let raw_is_target = !spectarget.is_empty()
+                && str_at(player, "steamid")
+                    .map(|id| id.trim() == spectarget)
+                    .unwrap_or(false);
+            if spectating && spectarget != "free" && raw_is_target {
+                player
+            } else {
+                None
             }
-        }
-        let mode_text = mode_label(&mode, &map_key);
-        if !mode_text.is_empty() {
-            parts.push(mode_text);
+        });
+        // The player the card describes: the watched player in spectator mode,
+        // else the local player.
+        let focus = target.or(player);
+        let focus_state = child_at(focus, "state");
+        let focus_activity = str_at(focus, "activity").unwrap_or("");
+        let any_allplayers_state = allplayers
+            .and_then(|a| a.as_object())
+            .map(|o| o.values().any(|p| child_at(Some(p), "state").is_some()))
+            .unwrap_or(false);
+        if child_at(player, "state").is_some() || any_allplayers_state {
+            self.saw_state = true;
         }
 
+        let map_phase = str_at(map_info, "phase").unwrap_or("").to_lowercase();
         let phase_raw = str_at(round_info, "phase")
             .or_else(|| str_at(map_info, "phase"))
             .unwrap_or("")
             .to_lowercase();
-        if !phase_raw.is_empty() {
-            parts.push(phase_label(&phase_raw));
+        let mode = str_at(map_info, "mode").unwrap_or("").to_lowercase();
+        let map_key = map_name.to_lowercase();
+
+        // Your side. In spectator mode this is the side of the player you watch.
+        let side = str_at(focus, "team")
+            .filter(|t| *t == "CT" || *t == "T")
+            .or_else(|| str_at(player, "team").filter(|t| *t == "CT" || *t == "T"));
+
+        let team_ct = child_at(map_info, "team_ct");
+        let team_t = child_at(map_info, "team_t");
+        let ct_score = num_at(team_ct, "score");
+        let t_score = num_at(team_t, "score");
+        let ct_raw_name = str_at(team_ct, "name").unwrap_or("").trim();
+        let t_raw_name = str_at(team_t, "name").unwrap_or("").trim();
+        let ct_flag = str_at(team_ct, "flag").unwrap_or("").trim();
+        let t_flag = str_at(team_t, "flag").unwrap_or("").trim();
+        let ct_custom = !ct_flag.is_empty()
+            || (!ct_raw_name.is_empty() && !ct_raw_name.eq_ignore_ascii_case("CT"));
+        let t_custom =
+            !t_flag.is_empty() || (!t_raw_name.is_empty() && !t_raw_name.eq_ignore_ascii_case("T"));
+        let ct_name = if !ct_raw_name.is_empty() && !ct_raw_name.eq_ignore_ascii_case("CT") {
+            ct_raw_name
+        } else {
+            "CT"
+        };
+        let t_name = if !t_raw_name.is_empty() && !t_raw_name.eq_ignore_ascii_case("T") {
+            t_raw_name
+        } else {
+            "T"
+        };
+        let ct_tag = if ct_flag.is_empty() {
+            ct_name.to_string()
+        } else {
+            format!("{ct_name} ({ct_flag})")
+        };
+        let t_tag = if t_flag.is_empty() {
+            t_name.to_string()
+        } else {
+            format!("{t_name} ({t_flag})")
+        };
+
+        // ---- Details line parts ----
+        let mut detail_defs: Vec<(&'static str, String)> = Vec::new();
+        if !map_name.is_empty() {
+            detail_defs.push(("map", display_name.to_string()));
+            // map.round counts finished rounds; the round in play is +1.
+            // During round over CS2 already moved it to the finished round.
+            if let Some(rounds_done) = num_at(map_info, "round") {
+                if rounds_done >= 0.0 && map_phase != "warmup" && map_phase != "gameover" {
+                    let round_no = if phase_raw == "over" {
+                        rounds_done.max(1.0)
+                    } else {
+                        rounds_done + 1.0
+                    };
+                    detail_defs.push(("round", format!("Round {}", fmt_score(round_no))));
+                }
+            }
+            if let (Some(ct), Some(t)) = (ct_score, t_score) {
+                detail_defs.push((
+                    "score",
+                    format!("CT {} - {} T", fmt_score(ct), fmt_score(t)),
+                ));
+            }
+            if ct_custom || t_custom {
+                detail_defs.push(("team_names", format!("{ct_tag} vs {t_tag}")));
+            }
+            if let (Some(sc), Some(st)) = (
+                num_at(team_ct, "matches_won_this_series"),
+                num_at(team_t, "matches_won_this_series"),
+            ) {
+                if sc > 0.0 || st > 0.0 {
+                    detail_defs.push((
+                        "series",
+                        format!(
+                            "Series {} {} - {} {}",
+                            ct_name,
+                            fmt_score(sc),
+                            fmt_score(st),
+                            t_name
+                        ),
+                    ));
+                }
+            }
+            if let (Some(a), Some(b)) = (
+                num_at(team_ct, "timeouts_remaining"),
+                num_at(team_t, "timeouts_remaining"),
+            ) {
+                if a > 0.0 || b > 0.0 {
+                    detail_defs.push((
+                        "timeouts",
+                        format!(
+                            "Timeouts left: {} {}, {} {}",
+                            ct_name,
+                            fmt_score(a),
+                            t_name,
+                            fmt_score(b)
+                        ),
+                    ));
+                }
+            }
         }
 
-        let stats = child_at(player, "match_stats");
+        // ---- State line parts ----
+        let mut state_defs: Vec<(&'static str, String)> = Vec::new();
+        if spectating {
+            if spectarget == "free" {
+                state_defs.push(("spectated", "Free camera".to_string()));
+            } else if let Some(name) = str_at(target, "name")
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+            {
+                state_defs.push(("spectated", format!("Spectating {name}")));
+            }
+        }
+        if let Some(side) = side {
+            state_defs.push(("side", side.to_string()));
+        }
+        let mode_text = mode_label(&mode, &map_key);
+        if !mode_text.is_empty() {
+            state_defs.push(("mode", mode_text));
+        }
+        if !phase_raw.is_empty() {
+            let label = phase_label(&phase_raw);
+            if !label.is_empty() {
+                state_defs.push(("phase", label));
+            }
+        }
+        let round_over = phase_raw == "over"
+            || (map_phase == "gameover" && phase_raw != "freezetime" && phase_raw != "live");
+        if round_over {
+            let winner = str_at(round_info, "win_team").unwrap_or("");
+            if winner.eq_ignore_ascii_case("CT") {
+                state_defs.push(("round_winner", "CT win the round".to_string()));
+            } else if winner.eq_ignore_ascii_case("T") {
+                state_defs.push(("round_winner", "T win the round".to_string()));
+            }
+        }
+        if let Some(text) = bomb_text(bomb_info, round_info, allplayers, &phase_raw, &map_phase) {
+            state_defs.push(("bomb", text));
+        }
+
+        let live_round = map_phase == "live"
+            && matches!(
+                phase_raw.as_str(),
+                "" | "freezetime" | "live" | "over" | "timeout_ct" | "timeout_t"
+            );
+        let health_text = match focus_state.and_then(|st| num_at(Some(st), "health")) {
+            Some(health) if health <= 0.0 => Some("Dead".to_string()),
+            Some(health) => Some(format!("HP {}", fmt_score(health))),
+            // CS2 drops player.state when a player dies. Only read a
+            // missing state as Dead after CS2 has sent one in this session
+            // (old cfg never shows Dead), and in spectator mode only for a
+            // known watched player (never the free camera).
+            None if self.saw_state
+                && focus_activity == "playing"
+                && !map_name.is_empty()
+                && live_round
+                && (!spectating || target.is_some()) =>
+            {
+                Some("Dead".to_string())
+            }
+            None => None,
+        };
+        if let Some(text) = health_text {
+            state_defs.push(("health", text));
+        }
+        if let Some(st) = focus_state {
+            if let Some(armor) = num_at(Some(st), "armor") {
+                let helmet = st.get("helmet").and_then(|v| v.as_bool()).unwrap_or(false);
+                let text = if armor <= 0.0 {
+                    "No armor".to_string()
+                } else if helmet {
+                    format!("Armor {} + helmet", fmt_score(armor))
+                } else {
+                    format!("Armor {}", fmt_score(armor))
+                };
+                state_defs.push(("armor", text));
+            }
+            if st
+                .get("defusekit")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+            {
+                state_defs.push(("kit", "Defuse kit".to_string()));
+            }
+        }
+        let weapons = focus
+            .and_then(|p| p.get("weapons"))
+            .filter(|v| v.is_object());
+        if let Some(active) = active_weapon(weapons) {
+            if let Some(raw) = str_at(Some(active), "name") {
+                let name = weapon_display_name(raw);
+                if !name.is_empty() {
+                    state_defs.push(("weapon", name));
+                }
+            }
+            if let Some(clip) = num_at(Some(active), "ammo_clip").filter(|n| *n >= 0.0) {
+                let text = match num_at(Some(active), "ammo_reserve").filter(|n| *n >= 0.0) {
+                    Some(reserve) => format!("{}/{}", fmt_score(clip), fmt_score(reserve)),
+                    None => fmt_score(clip),
+                };
+                state_defs.push(("ammo", text));
+            }
+        }
+        if let Some(st) = focus_state {
+            let kills = num_at(Some(st), "round_kills").unwrap_or(0.0);
+            if kills > 0.0 {
+                let headshots = num_at(Some(st), "round_killhs").unwrap_or(0.0);
+                let mut text = format!(
+                    "{} kill{}",
+                    fmt_score(kills),
+                    if kills == 1.0 { "" } else { "s" }
+                );
+                if headshots > 0.0 {
+                    text.push_str(&format!(" ({} HS)", fmt_score(headshots)));
+                }
+                text.push_str(" this round");
+                state_defs.push(("round_kills", text));
+            }
+            let damage = num_at(Some(st), "round_totaldmg").unwrap_or(0.0);
+            if damage > 0.0 {
+                state_defs.push((
+                    "round_damage",
+                    format!("{} dmg this round", fmt_score(damage)),
+                ));
+            }
+        }
+
+        let stats = child_at(focus, "match_stats");
         let has_stats = stats
             .and_then(|s| s.get("kills"))
             .map(|k| !k.is_null())
             .unwrap_or(false);
-        if self.show_stats && has_stats {
-            let kills = num_at(stats, "kills").unwrap_or(0.0) as i64;
-            let deaths = num_at(stats, "deaths").unwrap_or(0.0) as i64;
-            let assists = num_at(stats, "assists").unwrap_or(0.0) as i64;
-            // KDA order: kills, deaths, assists.
-            parts.push(format!("{kills}K / {deaths}D / {assists}A"));
+        if has_stats {
+            if self.show_stats {
+                let kills = num_at(stats, "kills").unwrap_or(0.0);
+                let deaths = num_at(stats, "deaths").unwrap_or(0.0);
+                let assists = num_at(stats, "assists").unwrap_or(0.0);
+                // KDA order: kills, deaths, assists.
+                state_defs.push((
+                    "kda",
+                    format!(
+                        "{}K / {}D / {}A",
+                        fmt_score(kills),
+                        fmt_score(deaths),
+                        fmt_score(assists)
+                    ),
+                ));
+            }
+            let mvps = num_at(stats, "mvps").unwrap_or(0.0);
+            if mvps > 0.0 {
+                state_defs.push(("mvp", format!("{} MVP", fmt_score(mvps))));
+            }
+            let score = num_at(stats, "score").unwrap_or(0.0);
+            if score > 0.0 {
+                state_defs.push(("match_score", format!("Score {}", fmt_score(score))));
+            }
+        }
+        if let Some(st) = focus_state {
+            if let Some(money) = num_at(Some(st), "money") {
+                state_defs.push(("money", format!("${}", fmt_score(money))));
+            }
+            let equip = num_at(Some(st), "equip_value").unwrap_or(0.0);
+            if equip > 0.0 {
+                state_defs.push(("equip", format!("Equipment ${}", fmt_score(equip))));
+            }
+        }
+        if let Some(cd) = countdowns {
+            if let Some(ends_in) = num_at(Some(cd), "phase_ends_in").filter(|n| *n >= 0.0) {
+                let clock = secs_text(ends_in);
+                let cd_phase = str_at(Some(cd), "phase").unwrap_or("").to_lowercase();
+                let text = match cd_phase.as_str() {
+                    "bomb" => format!("Bomb timer {clock}"),
+                    "defuse" => format!("Defuse timer {clock}"),
+                    _ => format!("{clock} left"),
+                };
+                state_defs.push(("time_left", text));
+            }
+        }
+        if let Some(wins) = map_info
+            .and_then(|m| m.get("round_wins"))
+            .and_then(|v| v.as_object())
+        {
+            let mut rounds: Vec<(u32, &str)> = Vec::new();
+            for (key, value) in wins {
+                let Ok(index) = key.parse::<u32>() else {
+                    continue;
+                };
+                let Some(outcome) = value.as_str() else {
+                    continue;
+                };
+                let winner = if outcome.starts_with("ct_win") {
+                    "CT"
+                } else if outcome.starts_with("t_win") {
+                    "T"
+                } else {
+                    continue;
+                };
+                rounds.push((index, winner));
+            }
+            rounds.sort_by_key(|(index, _)| *index);
+            if !rounds.is_empty() {
+                let start = rounds.len().saturating_sub(5);
+                let recent = rounds[start..]
+                    .iter()
+                    .map(|(_, winner)| *winner)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                state_defs.push(("round_history", format!("Last rounds: {recent}")));
+            }
+        }
+        let tournament =
+            object_at(data, "tournamentdraft").or_else(|| object_at(data, "tournament_draft"));
+        if let Some(draft) = tournament {
+            let event = str_at(Some(draft), "event").unwrap_or("").trim();
+            let stage = str_at(Some(draft), "stage").unwrap_or("").trim();
+            let text = match (event.is_empty(), stage.is_empty()) {
+                (false, false) => format!("{event} · {stage}"),
+                (false, true) => event.to_string(),
+                (true, false) => stage.to_string(),
+                (true, true) => String::new(),
+            };
+            if !text.is_empty() {
+                state_defs.push(("tournament", text));
+            }
         }
 
-        let state_text = clip(&parts.join(" · "));
-        let state = if state_text.is_empty() {
+        let details_parts: Vec<CardPart> = detail_defs
+            .into_iter()
+            .map(|(id, text)| CardPart { id, text })
+            .collect();
+        let state_parts: Vec<CardPart> = state_defs
+            .into_iter()
+            .map(|(id, text)| CardPart { id, text })
+            .collect();
+
+        let details_default = default_parts(CardLine::Details);
+        let state_default = default_parts(CardLine::State);
+        let details = if map_name.is_empty() {
+            "In main menu".to_string()
+        } else {
+            let joined = join_selected(&details_parts, &details_default);
+            if joined.is_empty() {
+                display_name.to_string()
+            } else {
+                joined
+            }
+        };
+        let state_joined = join_selected(&state_parts, &state_default);
+        let state = if state_joined.is_empty() {
             None
         } else {
-            Some(state_text)
+            Some(clip(&state_joined))
         };
 
         let mut large_image: Option<String> = None;
@@ -464,7 +945,7 @@ impl PresenceState {
                 large_text = Some("Counter-Strike 2".to_string());
             }
             if !map_name.is_empty() {
-                let (key, text) = match team {
+                let (key, text) = match side {
                     Some("CT") => ("team_ct", "CT side"),
                     Some("T") => ("team_t", "T side"),
                     _ if mode == "premier" => ("mode_premier", "Premier mode"),
@@ -492,7 +973,187 @@ impl PresenceState {
             small_image,
             small_text,
             buttons: Vec::new(),
+            details_parts,
+            state_parts,
         }
+    }
+}
+
+/// The weapon in hand: state "active", or "reloading" (still in hand).
+fn active_weapon(weapons: Option<&Value>) -> Option<&Value> {
+    let weapons = weapons?.as_object()?;
+    let mut reloading = None;
+    for weapon in weapons.values() {
+        if !weapon.is_object() {
+            continue;
+        }
+        let state = str_at(Some(weapon), "state").unwrap_or("");
+        if state.eq_ignore_ascii_case("active") {
+            return Some(weapon);
+        }
+        if state.eq_ignore_ascii_case("reloading") && reloading.is_none() {
+            reloading = Some(weapon);
+        }
+    }
+    reloading
+}
+
+/// Friendly weapon name for a GSI weapon key such as `weapon_ak47`.
+pub fn weapon_display_name(raw: &str) -> String {
+    let key = raw.trim().to_lowercase();
+    let key = key.strip_prefix("weapon_").unwrap_or(&key);
+    let known = match key {
+        "ak47" => Some("AK-47"),
+        "m4a1" => Some("M4A4"),
+        "m4a1_silencer" => Some("M4A1-S"),
+        "famas" => Some("FAMAS"),
+        "galilar" => Some("Galil AR"),
+        "aug" => Some("AUG"),
+        "sg556" => Some("SG 553"),
+        "ssg08" => Some("SSG 08"),
+        "awp" => Some("AWP"),
+        "g3sg1" => Some("G3SG1"),
+        "scar20" => Some("SCAR-20"),
+        "glock" => Some("Glock-18"),
+        "usp_silencer" => Some("USP-S"),
+        "hkp2000" => Some("P2000"),
+        "p250" => Some("P250"),
+        "fiveseven" => Some("Five-SeveN"),
+        "tec9" => Some("Tec-9"),
+        "deagle" => Some("Desert Eagle"),
+        "elite" => Some("Dual Berettas"),
+        "revolver" => Some("R8 Revolver"),
+        "cz75a" => Some("CZ75-Auto"),
+        "mp9" => Some("MP9"),
+        "mac10" => Some("MAC-10"),
+        "mp7" => Some("MP7"),
+        "mp5sd" => Some("MP5-SD"),
+        "ump45" => Some("UMP-45"),
+        "p90" => Some("P90"),
+        "bizon" => Some("PP-Bizon"),
+        "nova" => Some("Nova"),
+        "xm1014" => Some("XM1014"),
+        "mag7" => Some("MAG-7"),
+        "sawedoff" => Some("Sawed-Off"),
+        "m249" => Some("M249"),
+        "negev" => Some("Negev"),
+        "taser" => Some("Zeus x27"),
+        "hegrenade" => Some("HE Grenade"),
+        "flashbang" => Some("Flashbang"),
+        "smokegrenade" => Some("Smoke Grenade"),
+        "molotov" => Some("Molotov"),
+        "incgrenade" => Some("Incendiary Grenade"),
+        "decoy" => Some("Decoy Grenade"),
+        "c4" => Some("C4 Explosive"),
+        "healthshot" => Some("Healthshot"),
+        "knife" | "knife_t" => Some("Knife"),
+        "knife_karambit" => Some("Karambit"),
+        "knife_m9_bayonet" => Some("M9 Bayonet"),
+        "knife_bayonet" => Some("Bayonet"),
+        "knife_butterfly" => Some("Butterfly Knife"),
+        "knife_flip" => Some("Flip Knife"),
+        "knife_gut" => Some("Gut Knife"),
+        "knife_huntsman" => Some("Huntsman Knife"),
+        "knife_falchion" => Some("Falchion Knife"),
+        "knife_bowie" => Some("Bowie Knife"),
+        "knife_push" => Some("Shadow Daggers"),
+        "knife_ursus" => Some("Ursus Knife"),
+        "knife_navaja" => Some("Navaja Knife"),
+        "knife_stiletto" => Some("Stiletto Knife"),
+        "knife_talon" => Some("Talon Knife"),
+        "knife_skeleton" => Some("Skeleton Knife"),
+        "knife_kukri" => Some("Kukri Knife"),
+        _ if key.starts_with("knife_") => Some("Knife"),
+        _ => None,
+    };
+    if let Some(name) = known {
+        return name.to_string();
+    }
+    let spaced = key.replace('_', " ");
+    let mut chars = spaced.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+/// Seconds as short text: `35s`, or `1:55` from 60 seconds up.
+fn secs_text(seconds: f64) -> String {
+    let secs = seconds.max(0.0).ceil() as i64;
+    if secs >= 60 {
+        format!("{}:{:02}", secs / 60, secs % 60)
+    } else {
+        format!("{secs}s")
+    }
+}
+
+/// Bomb state for the State line. Prefers the detailed `bomb` block
+/// (spectator / GOTV) and falls back to `round.bomb` (all players).
+fn bomb_text(
+    bomb_info: Option<&Value>,
+    round_info: Option<&Value>,
+    allplayers: Option<&Value>,
+    phase_raw: &str,
+    map_phase: &str,
+) -> Option<String> {
+    let round_over = phase_raw == "over" || map_phase == "gameover";
+    let between_rounds = matches!(phase_raw, "freezetime" | "warmup" | "intermission");
+    let bomb_state = str_at(bomb_info, "state").unwrap_or("").to_lowercase();
+    let countdown = num_at(bomb_info, "countdown")
+        .filter(|c| *c >= 0.0)
+        .map(secs_text);
+    let actor = str_at(bomb_info, "player").and_then(|id| {
+        let id = id.trim();
+        if id.is_empty() {
+            return None;
+        }
+        if let Some(name) = allplayers
+            .and_then(|a| a.get(id))
+            .and_then(|p| str_at(Some(p), "name"))
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+        {
+            return Some(name.to_string());
+        }
+        // Usually a SteamID. Keep a plain name if CS2 sent one instead.
+        if id.chars().all(|c| c.is_ascii_digit()) {
+            None
+        } else {
+            Some(id.to_string())
+        }
+    });
+    let with_actor = |base: &str| match &actor {
+        Some(name) => format!("{base} by {name}"),
+        None => base.to_string(),
+    };
+    let with_countdown = |base: String| match &countdown {
+        Some(cd) => format!("{base} · {cd}"),
+        None => base,
+    };
+    match bomb_state.as_str() {
+        "planted" if !round_over && !between_rounds => {
+            return Some(with_countdown(with_actor("Bomb planted")));
+        }
+        "planting" if !round_over && !between_rounds => {
+            return Some(with_actor("Bomb planting"));
+        }
+        "defusing" if !round_over && !between_rounds => {
+            return Some(with_countdown(with_actor("Bomb defusing")));
+        }
+        "defused" if !between_rounds || round_over => {
+            return Some("Bomb defused".to_string());
+        }
+        "exploded" if !between_rounds || round_over => {
+            return Some("Bomb exploded".to_string());
+        }
+        _ => {}
+    }
+    let round_bomb = str_at(round_info, "bomb").unwrap_or("").to_lowercase();
+    match round_bomb.as_str() {
+        "planted" if !round_over && !between_rounds => Some("Bomb planted".to_string()),
+        "defused" if round_over => Some("Bomb defused".to_string()),
+        "exploded" if round_over => Some("Bomb exploded".to_string()),
+        _ => None,
     }
 }
 
@@ -860,7 +1521,10 @@ fn worker_loop(shared: Arc<Mutex<Shared>>, stop: Arc<AtomicBool>) {
                 if applied.as_ref().and_then(|a| a.as_ref()) == Some(presence) {
                     continue;
                 }
-                if last_sent.map(|t| t.elapsed() < MIN_UPDATE_GAP).unwrap_or(false) {
+                if last_sent
+                    .map(|t| t.elapsed() < MIN_UPDATE_GAP)
+                    .unwrap_or(false)
+                {
                     continue;
                 }
 
@@ -1002,7 +1666,11 @@ fn handle_conn(mut stream: TcpStream, shared: Arc<Mutex<Shared>>) {
     let header = String::from_utf8_lossy(&buf[..header_end]).to_string();
     let mut lines = header.split("\r\n");
     let request_line = lines.next().unwrap_or("");
-    let method = request_line.split_whitespace().next().unwrap_or("").to_string();
+    let method = request_line
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_string();
 
     let mut content_length: usize = 0;
     for line in lines {
@@ -1065,8 +1733,14 @@ fn str_at<'a>(parent: Option<&'a Value>, key: &str) -> Option<&'a str> {
     parent.and_then(|p| p.get(key)).and_then(|v| v.as_str())
 }
 
+/// Reads a number that CS2 may send as a JSON number or a numeric string
+/// (for example `countdown` and `phase_ends_in`).
 fn num_at(parent: Option<&Value>, key: &str) -> Option<f64> {
-    parent.and_then(|p| p.get(key)).and_then(|v| v.as_f64())
+    match parent.and_then(|p| p.get(key))? {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
 }
 
 /// GSI map file names that need a friendlier name on the card.
@@ -1192,6 +1866,33 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    const MENU: &str = include_str!("../tests/fixtures/menu.json");
+    const WARMUP: &str = include_str!("../tests/fixtures/warmup.json");
+    const MATCH_LIVE: &str = include_str!("../tests/fixtures/match_live.json");
+    const MATCH_BOMB_PLANTED: &str = include_str!("../tests/fixtures/match_bomb_planted.json");
+    const ROUND_OVER: &str = include_str!("../tests/fixtures/round_over.json");
+    const SPECTATOR_GOTV: &str = include_str!("../tests/fixtures/spectator_gotv.json");
+
+    fn fixture(text: &str) -> Value {
+        let value: Value = serde_json::from_str(text).expect("fixture is valid JSON");
+        extract_gsi_data(&value)
+            .expect("fixture has GSI blocks")
+            .clone()
+    }
+
+    fn part<'a>(presence: &'a Presence, id: &str) -> Option<&'a str> {
+        presence
+            .details_parts
+            .iter()
+            .chain(presence.state_parts.iter())
+            .find(|part| part.id == id)
+            .map(|part| part.text.as_str())
+    }
+
+    fn selected(ids: &[&str]) -> Option<Vec<String>> {
+        Some(ids.iter().map(|id| id.to_string()).collect())
+    }
+
     #[test]
     fn map_score_and_team_assets() {
         let mut state = PresenceState::new(String::new(), true, true);
@@ -1208,7 +1909,10 @@ mod tests {
             Some("CT · Competitive · Live · 12K / 9D / 4A")
         );
         assert_eq!(p.large_image.as_deref(), Some("de_mirage"));
-        assert_eq!(p.large_text.as_deref(), Some("Counter-Strike 2 · de_mirage"));
+        assert_eq!(
+            p.large_text.as_deref(),
+            Some("Counter-Strike 2 · de_mirage")
+        );
         assert_eq!(p.small_image.as_deref(), Some("team_ct"));
         assert_eq!(p.small_text.as_deref(), Some("CT side"));
         assert!(p.start.is_some());
@@ -1338,6 +2042,8 @@ mod tests {
             small_image: Some("team_ct".into()),
             small_text: Some("CT side".into()),
             buttons: vec![],
+            details_parts: vec![],
+            state_parts: vec![],
         };
         // Default options keep everything detected.
         assert_eq!(apply_live_options(&base, &LiveOptions::default()), base);
@@ -1362,6 +2068,7 @@ mod tests {
                     url: "https://example.com/3".into(),
                 },
             ],
+            ..LiveOptions::default()
         };
         let p = apply_live_options(&base, &opts);
         assert_eq!(p.details, base.details);
@@ -1408,10 +2115,10 @@ mod tests {
         let data = extract_gsi_data(&real).expect("top-level CS2 payload must be accepted");
         let mut state = PresenceState::new(String::new(), true, true);
         let p = state.from_gsi(data);
-        assert_eq!(p.details, "de_dust2 · CT 10 - 10 T");
+        assert_eq!(p.details, "de_dust2 · Round 21 · CT 10 - 10 T");
         assert_eq!(
             p.state.as_deref(),
-            Some("CT · Competitive · Freeze time · 19K / 17D / 2A")
+            Some("CT · Competitive · Freeze time · 19K / 17D / 2A · 3 MVP")
         );
         assert_eq!(p.large_image.as_deref(), Some("de_dust2"));
         assert_eq!(p.small_image.as_deref(), Some("team_ct"));
@@ -1474,7 +2181,7 @@ mod tests {
                 let s = shared.lock().unwrap();
                 if s.live_active {
                     let p = s.live_presence.clone().unwrap();
-                    assert_eq!(p.details, "de_dust2 · CT 10 - 12 T");
+                    assert_eq!(p.details, "de_dust2 · Round 21 · CT 10 - 12 T");
                     assert_eq!(
                         p.state.as_deref(),
                         Some("CT · Competitive · Freeze time · 21K / 19D / 2A")
@@ -1529,5 +2236,469 @@ mod tests {
         assert_eq!(clip("  a   b  "), "a b");
         assert_eq!(clip_chars("abcdefghij", 8), "abcde...");
         assert!(clip(&"x".repeat(300)).chars().count() <= MAX_TEXT);
+    }
+
+    #[test]
+    fn fixtures_match_live_bomb_and_round_over() {
+        let mut state = PresenceState::new(String::new(), true, true);
+
+        let menu = state.from_gsi(&fixture(MENU));
+        assert_eq!(menu.details, "In main menu");
+        assert!(menu.state.is_none());
+        assert_eq!(menu.large_image.as_deref(), Some("cs2_menu"));
+
+        let warmup = state.from_gsi(&fixture(WARMUP));
+        assert_eq!(warmup.details, "de_ancient · CT 0 - 0 T");
+        assert_eq!(
+            warmup.state.as_deref(),
+            Some("CT · Casual · Warmup · HP 100 · AK-47 · 0K / 0D / 0A")
+        );
+        assert_eq!(part(&warmup, "round"), None, "warmup has no round number");
+
+        let live = state.from_gsi(&fixture(MATCH_LIVE));
+        assert_eq!(live.details, "de_mirage · Round 14 · CT 7 - 6 T");
+        assert_eq!(
+            live.state.as_deref(),
+            Some("CT · Competitive · Live · HP 87 · M4A1-S · 14K / 10D / 3A · 2 MVP")
+        );
+        assert_eq!(live.large_image.as_deref(), Some("de_mirage"));
+        assert_eq!(live.small_image.as_deref(), Some("team_ct"));
+        assert_eq!(part(&live, "armor"), Some("Armor 92 + helmet"));
+        assert_eq!(part(&live, "kit"), Some("Defuse kit"));
+        assert_eq!(part(&live, "ammo"), Some("17/40"));
+        assert_eq!(
+            part(&live, "round_kills"),
+            Some("2 kills (1 HS) this round")
+        );
+        assert_eq!(part(&live, "round_damage"), Some("187 dmg this round"));
+        assert_eq!(part(&live, "match_score"), Some("Score 41"));
+        assert_eq!(part(&live, "money"), Some("$4250"));
+        assert_eq!(part(&live, "equip"), Some("Equipment $5200"));
+        assert_eq!(
+            part(&live, "round_history"),
+            Some("Last rounds: T CT T CT T")
+        );
+        assert_eq!(part(&live, "team_names"), None, "CT/T are not custom names");
+        assert_eq!(part(&live, "series"), None);
+        assert_eq!(part(&live, "timeouts"), Some("Timeouts left: CT 3, T 4"));
+
+        let planted = state.from_gsi(&fixture(MATCH_BOMB_PLANTED));
+        assert_eq!(planted.details, "de_dust2 · Round 21 · CT 10 - 10 T");
+        assert_eq!(
+            planted.state.as_deref(),
+            Some("T · Premier · Live · Bomb planted · HP 34 · AK-47 · 21K / 15D / 4A · 3 MVP")
+        );
+        assert_eq!(part(&planted, "armor"), Some("Armor 61 + helmet"));
+        assert_eq!(part(&planted, "round_kills"), Some("1 kill this round"));
+        assert_eq!(part(&planted, "money"), Some("$250"));
+        assert_eq!(part(&planted, "equip"), Some("Equipment $4700"));
+        assert_eq!(planted.small_image.as_deref(), Some("team_t"));
+
+        // When the player is dead, CS2 drops player.state. After the state
+        // machine has seen a state block, a missing one means Dead.
+        let over = state.from_gsi(&fixture(ROUND_OVER));
+        assert_eq!(over.details, "de_dust2 · Round 21 · CT 10 - 11 T");
+        assert_eq!(
+            over.state.as_deref(),
+            Some("T · Premier · Round over · T win the round · Bomb exploded · Dead · 21K / 16D / 4A · 3 MVP")
+        );
+        assert_eq!(part(&over, "weapon"), None);
+        assert_eq!(part(&over, "health"), Some("Dead"));
+    }
+
+    #[test]
+    fn fixture_spectator_gotv_exposes_spectator_parts() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let p = state.from_gsi(&fixture(SPECTATOR_GOTV));
+        assert_eq!(p.details, "de_nuke · Round 6 · CT 3 - 2 T");
+        assert_eq!(
+            p.state.as_deref(),
+            Some("Spectating donk · CT · Competitive · Live · Bomb planted by karrigan · 35s · HP 64 · M4A1-S · 8K / 4D / 1A · 2 MVP")
+        );
+        assert_eq!(p.small_image.as_deref(), Some("team_ct"));
+        assert_eq!(part(&p, "armor"), Some("Armor 100 + helmet"));
+        assert_eq!(part(&p, "kit"), Some("Defuse kit"));
+        assert_eq!(part(&p, "ammo"), Some("17/40"));
+        assert_eq!(part(&p, "round_kills"), Some("1 kill (1 HS) this round"));
+        assert_eq!(part(&p, "round_damage"), Some("100 dmg this round"));
+        assert_eq!(part(&p, "match_score"), Some("Score 19"));
+        assert_eq!(part(&p, "money"), Some("$150"));
+        assert_eq!(part(&p, "equip"), Some("Equipment $6300"));
+        assert_eq!(part(&p, "time_left"), Some("Bomb timer 35s"));
+        assert_eq!(part(&p, "round_history"), Some("Last rounds: CT T CT T CT"));
+        assert_eq!(part(&p, "tournament"), Some("IEM Cologne · Group Stage"));
+        assert_eq!(
+            part(&p, "team_names"),
+            Some("Team Spirit (RU) vs FaZe Clan (DE)")
+        );
+        assert_eq!(
+            part(&p, "series"),
+            Some("Series Team Spirit 1 - 0 FaZe Clan")
+        );
+        assert_eq!(
+            part(&p, "timeouts"),
+            Some("Timeouts left: Team Spirit 2, FaZe Clan 3")
+        );
+
+        // Custom picks: Details extras and a few State extras.
+        let opts = LiveOptions {
+            details_parts: selected(&["team_names", "series", "map"]),
+            state_parts: selected(&["spectated", "health", "time_left", "tournament"]),
+            ..LiveOptions::default()
+        };
+        let shown = apply_live_options(&p, &opts);
+        assert_eq!(
+            shown.details,
+            "de_nuke · Team Spirit (RU) vs FaZe Clan (DE) · Series Team Spirit 1 - 0 FaZe Clan"
+        );
+        assert_eq!(
+            shown.state.as_deref(),
+            Some("Spectating donk · HP 64 · Bomb timer 35s · IEM Cologne · Group Stage")
+        );
+    }
+
+    #[test]
+    fn spectator_free_camera_is_not_dead() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let data = json!({
+            "map": {"name": "de_mirage", "mode": "competitive", "phase": "live", "round": 3,
+                    "team_ct": {"score": 2}, "team_t": {"score": 1}},
+            "round": {"phase": "live"},
+            "player": {"activity": "playing", "spectarget": "free"},
+            "allplayers": {"76561198000000001": {"name": "donk", "team": "CT"}}
+        });
+        let p = state.from_gsi(&data);
+        assert_eq!(p.state.as_deref(), Some("Free camera · Competitive · Live"));
+        assert_eq!(part(&p, "health"), None, "spectating never guesses Dead");
+    }
+
+    #[test]
+    fn spectator_dead_watched_player_shows_dead() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let mut data: Value = fixture(SPECTATOR_GOTV);
+        data["allplayers"]["76561198000000001"]
+            .as_object_mut()
+            .unwrap()
+            .remove("state");
+        let p = state.from_gsi(&data);
+        assert_eq!(
+            p.state.as_deref(),
+            Some("Spectating donk · CT · Competitive · Live · Bomb planted by karrigan · 35s · Dead · M4A1-S · 8K / 4D / 1A · 2 MVP")
+        );
+        assert_eq!(part(&p, "health"), Some("Dead"));
+        assert_eq!(part(&p, "armor"), None);
+        assert_eq!(part(&p, "weapon"), Some("M4A1-S"));
+        assert_eq!(part(&p, "kda"), Some("8K / 4D / 1A"));
+    }
+
+    #[test]
+    fn spectator_target_falls_back_to_raw_player_with_matching_steamid() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let mut data: Value = fixture(SPECTATOR_GOTV);
+        data["allplayers"]
+            .as_object_mut()
+            .unwrap()
+            .remove("76561198000000001");
+        data["player"]["steamid"] = json!("76561198000000001");
+        data["player"]["name"] = json!("donk");
+        data["player"]["team"] = json!("CT");
+        data["player"]["state"] = json!({"health": 64});
+        data["player"]["weapons"] = json!({
+            "weapon_0": {"name": "weapon_m4a1_silencer", "state": "active", "ammo_clip": 17, "ammo_reserve": 40}
+        });
+        let p = state.from_gsi(&data);
+        assert_eq!(part(&p, "spectated"), Some("Spectating donk"));
+        assert_eq!(part(&p, "side"), Some("CT"));
+        assert_eq!(part(&p, "health"), Some("HP 64"));
+        assert_eq!(part(&p, "weapon"), Some("M4A1-S"));
+        assert_eq!(part(&p, "ammo"), Some("17/40"));
+        assert_eq!(part(&p, "kda"), None, "no match stats in this block");
+    }
+
+    #[test]
+    fn spectator_does_not_guess_name_from_observer_player_block() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let mut data: Value = fixture(SPECTATOR_GOTV);
+        data["allplayers"]
+            .as_object_mut()
+            .unwrap()
+            .remove("76561198000000001");
+        let p = state.from_gsi(&data);
+        // The raw player block is the observer (steamid ...000), not the target.
+        assert_eq!(part(&p, "spectated"), None);
+        assert_eq!(part(&p, "health"), None);
+        assert_eq!(part(&p, "kda"), None);
+    }
+
+    #[test]
+    fn round_number_hides_in_warmup_and_gameover() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let live = json!({
+            "map": {"name": "de_mirage", "phase": "live", "round": 4, "team_ct": {"score": 2}, "team_t": {"score": 2}},
+            "round": {"phase": "freezetime"}
+        });
+        assert_eq!(
+            state.from_gsi(&live).details,
+            "de_mirage · Round 5 · CT 2 - 2 T"
+        );
+        let warmup = json!({
+            "map": {"name": "de_mirage", "phase": "warmup", "round": 0, "team_ct": {"score": 0}, "team_t": {"score": 0}}
+        });
+        assert_eq!(state.from_gsi(&warmup).details, "de_mirage · CT 0 - 0 T");
+        let over = json!({
+            "map": {"name": "de_mirage", "phase": "gameover", "round": 24, "team_ct": {"score": 13}, "team_t": {"score": 11}}
+        });
+        assert_eq!(state.from_gsi(&over).details, "de_mirage · CT 13 - 11 T");
+        // At round over CS2 already moved map.round to the finished round.
+        let round_over = json!({
+            "map": {"name": "de_mirage", "phase": "live", "round": 21, "team_ct": {"score": 11}, "team_t": {"score": 10}},
+            "round": {"phase": "over", "win_team": "CT"}
+        });
+        assert_eq!(
+            state.from_gsi(&round_over).details,
+            "de_mirage · Round 21 · CT 11 - 10 T"
+        );
+        // The next freezetime still has map.round 21: the next round is 22.
+        let next_round = json!({
+            "map": {"name": "de_mirage", "phase": "live", "round": 21, "team_ct": {"score": 11}, "team_t": {"score": 10}},
+            "round": {"phase": "freezetime"}
+        });
+        assert_eq!(
+            state.from_gsi(&next_round).details,
+            "de_mirage · Round 22 · CT 11 - 10 T"
+        );
+    }
+
+    #[test]
+    fn bomb_and_round_winner_follow_round_phase() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let base = |round: Value| {
+            json!({
+                "map": {"name": "de_inferno", "mode": "competitive", "phase": "live", "round": 9,
+                        "team_ct": {"score": 5}, "team_t": {"score": 4}},
+                "round": round,
+                "player": {"team": "CT"}
+            })
+        };
+        let live = state.from_gsi(&base(json!({"phase": "live", "bomb": "planted"})));
+        assert_eq!(part(&live, "bomb"), Some("Bomb planted"));
+        assert_eq!(part(&live, "round_winner"), None);
+
+        // A stale win_team during live play does not show.
+        let stale = state.from_gsi(&base(json!({"phase": "live", "win_team": "CT"})));
+        assert_eq!(part(&stale, "round_winner"), None);
+
+        let defused = state.from_gsi(&base(
+            json!({"phase": "over", "bomb": "defused", "win_team": "CT"}),
+        ));
+        assert_eq!(part(&defused, "bomb"), Some("Bomb defused"));
+        assert_eq!(part(&defused, "round_winner"), Some("CT win the round"));
+
+        // round.bomb stays in the payload between rounds: hide it there.
+        let freeze = state.from_gsi(&base(json!({"phase": "freezetime", "bomb": "planted"})));
+        assert_eq!(part(&freeze, "bomb"), None);
+        let over_stale = state.from_gsi(&base(
+            json!({"phase": "over", "bomb": "planted", "win_team": "T"}),
+        ));
+        assert_eq!(part(&over_stale, "bomb"), None);
+        assert_eq!(part(&over_stale, "round_winner"), Some("T win the round"));
+    }
+
+    #[test]
+    fn missing_state_is_dead_only_after_state_was_seen() {
+        let dead_shape = json!({
+            "map": {"name": "de_dust2", "mode": "competitive", "phase": "live", "round": 6,
+                    "team_ct": {"score": 4}, "team_t": {"score": 2}},
+            "round": {"phase": "live"},
+            "player": {"team": "CT", "activity": "playing", "weapons": {},
+                       "match_stats": {"kills": 3, "assists": 0, "deaths": 1}}
+        });
+        // Old cfg: no player.state has ever arrived, so do not guess Dead.
+        let mut fresh = PresenceState::new(String::new(), true, true);
+        let p = fresh.from_gsi(&dead_shape);
+        assert_eq!(part(&p, "health"), None);
+        assert!(!p.state.unwrap_or_default().contains("Dead"));
+
+        // New cfg: CS2 sends state while alive; its absence later means Dead.
+        let mut state = PresenceState::new(String::new(), true, true);
+        let alive = json!({
+            "map": {"name": "de_dust2", "mode": "competitive", "phase": "live", "round": 6,
+                    "team_ct": {"score": 4}, "team_t": {"score": 2}},
+            "round": {"phase": "live"},
+            "player": {"team": "CT", "activity": "playing", "state": {"health": 100, "armor": 100, "helmet": true}}
+        });
+        assert_eq!(part(&state.from_gsi(&alive), "health"), Some("HP 100"));
+        assert_eq!(part(&state.from_gsi(&dead_shape), "health"), Some("Dead"));
+
+        // health 0 is Dead too.
+        let zero = json!({
+            "map": {"name": "de_dust2", "mode": "competitive", "phase": "live"},
+            "round": {"phase": "live"},
+            "player": {"team": "CT", "activity": "playing", "state": {"health": 0, "armor": 0}}
+        });
+        let p = state.from_gsi(&zero);
+        assert_eq!(part(&p, "health"), Some("Dead"));
+        assert_eq!(part(&p, "armor"), Some("No armor"));
+
+        // In the menu, a missing state is not Dead.
+        let menu = state.from_gsi(&json!({"player": {"activity": "menu"}}));
+        assert_eq!(part(&menu, "health"), None);
+    }
+
+    #[test]
+    fn weapon_names_and_active_slot() {
+        assert_eq!(weapon_display_name("weapon_ak47"), "AK-47");
+        assert_eq!(weapon_display_name("weapon_m4a1_silencer"), "M4A1-S");
+        assert_eq!(weapon_display_name("weapon_usp_silencer"), "USP-S");
+        assert_eq!(weapon_display_name("weapon_knife_karambit"), "Karambit");
+        assert_eq!(weapon_display_name("weapon_unknown_gun"), "Unknown gun");
+        assert_eq!(weapon_display_name(""), "");
+
+        let mut state = PresenceState::new(String::new(), true, true);
+        // A weapon that is reloading is still the weapon in hand.
+        let data = json!({
+            "map": {"name": "de_nuke", "mode": "competitive", "phase": "live"},
+            "round": {"phase": "live"},
+            "player": {"team": "T", "activity": "playing",
+                       "state": {"health": 50, "armor": 0},
+                       "weapons": {
+                           "weapon_1": {"name": "weapon_glock", "state": "holstered", "ammo_clip": 20, "ammo_reserve": 120},
+                           "weapon_2": {"name": "weapon_awp", "state": "reloading", "ammo_clip": 0, "ammo_clip_max": 5, "ammo_reserve": 25}
+                       }}
+        });
+        let p = state.from_gsi(&data);
+        assert_eq!(part(&p, "weapon"), Some("AWP"));
+        assert_eq!(part(&p, "ammo"), Some("0/25"));
+
+        // Knives have no clip: ammo_clip -1 must not show.
+        let knife = json!({
+            "map": {"name": "de_nuke", "mode": "competitive", "phase": "live"},
+            "round": {"phase": "live"},
+            "player": {"team": "T", "activity": "playing",
+                       "state": {"health": 50, "armor": 0},
+                       "weapons": {"weapon_0": {"name": "weapon_knife", "state": "active", "ammo_clip": -1}}}
+        });
+        let p = state.from_gsi(&knife);
+        assert_eq!(part(&p, "weapon"), Some("Knife"));
+        assert_eq!(part(&p, "ammo"), None);
+    }
+
+    #[test]
+    fn part_selection_builds_custom_lines() {
+        let mut state = PresenceState::new(String::new(), true, true);
+        let p = state.from_gsi(&json!({
+            "map": {"name": "de_mirage", "mode": "competitive", "phase": "live", "round": 13,
+                    "team_ct": {"score": 7}, "team_t": {"score": 5}},
+            "round": {"phase": "live"},
+            "player": {"team": "CT", "activity": "playing",
+                       "state": {"health": 87},
+                       "weapons": {"weapon_0": {"name": "weapon_ak47", "state": "active"}},
+                       "match_stats": {"kills": 12, "assists": 4, "deaths": 9}}
+        }));
+        // None = default picks.
+        let default_shown = apply_live_options(&p, &LiveOptions::default());
+        assert_eq!(default_shown.details, p.details);
+        assert_eq!(default_shown.state, p.state);
+        assert_eq!(default_shown.large_image, p.large_image);
+        assert_eq!(default_shown.start, p.start);
+        assert!(default_shown.details_parts.is_empty());
+        assert!(default_shown.state_parts.is_empty());
+
+        // Picked ids show in card order, not in the order of the list.
+        let picked = LiveOptions {
+            details_parts: selected(&["score", "map"]),
+            state_parts: selected(&["kda", "weapon", "health"]),
+            ..LiveOptions::default()
+        };
+        let shown = apply_live_options(&p, &picked);
+        assert_eq!(shown.details, "de_mirage · CT 7 - 5 T");
+        assert_eq!(
+            shown.state.as_deref(),
+            Some("HP 87 · AK-47 · 12K / 9D / 4A")
+        );
+
+        // Unknown ids are ignored; empty picks fall back safely.
+        let unknown = LiveOptions {
+            details_parts: selected(&["map", "not_a_part"]),
+            state_parts: selected(&["not_a_part"]),
+            ..LiveOptions::default()
+        };
+        let shown = apply_live_options(&p, &unknown);
+        assert_eq!(shown.details, "de_mirage");
+        assert!(shown.state.is_none());
+
+        let none = LiveOptions {
+            details_parts: Some(Vec::new()),
+            state_parts: Some(Vec::new()),
+            ..LiveOptions::default()
+        };
+        let shown = apply_live_options(&p, &none);
+        assert_eq!(shown.details, "Counter-Strike 2");
+        assert!(shown.state.is_none());
+    }
+
+    #[test]
+    fn part_catalog_is_consistent_and_ordered() {
+        let mut ids: Vec<&str> = PART_SPECS.iter().map(|spec| spec.id).collect();
+        let total = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "part ids must be unique");
+
+        for line in [CardLine::Details, CardLine::State] {
+            let line_ids: Vec<&str> = PART_SPECS
+                .iter()
+                .filter(|spec| spec.line == line)
+                .map(|spec| spec.id)
+                .collect();
+            let defaults = default_parts(line);
+            assert!(!defaults.is_empty(), "each line needs default parts");
+            assert!(defaults.iter().all(|id| line_ids.contains(&id.as_str())));
+        }
+
+        // The order the engine builds parts in follows the catalog order.
+        let mut state = PresenceState::new(String::new(), true, true);
+        let p = state.from_gsi(&fixture(SPECTATOR_GOTV));
+        for (line, parts) in [
+            (CardLine::Details, &p.details_parts),
+            (CardLine::State, &p.state_parts),
+        ] {
+            let order: Vec<&str> = PART_SPECS
+                .iter()
+                .filter(|spec| spec.line == line)
+                .map(|spec| spec.id)
+                .collect();
+            let positions: Vec<usize> = parts
+                .iter()
+                .map(|part| {
+                    order
+                        .iter()
+                        .position(|id| *id == part.id)
+                        .unwrap_or_else(|| panic!("part {} is not in the catalog", part.id))
+                })
+                .collect();
+            assert!(
+                positions.windows(2).all(|pair| pair[0] < pair[1]),
+                "{line:?} parts are out of catalog order: {parts:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn show_stats_only_hides_kda() {
+        let mut state = PresenceState::new(String::new(), false, true);
+        let p = state.from_gsi(&fixture(MATCH_BOMB_PLANTED));
+        assert_eq!(part(&p, "kda"), None);
+        assert_eq!(part(&p, "mvp"), Some("3 MVP"));
+        assert_eq!(part(&p, "health"), Some("HP 34"));
+        // A checked kda part does not bring it back while show_stats is off.
+        let opts = LiveOptions {
+            state_parts: selected(&["kda", "mvp"]),
+            ..LiveOptions::default()
+        };
+        assert_eq!(
+            apply_live_options(&p, &opts).state.as_deref(),
+            Some("3 MVP")
+        );
     }
 }

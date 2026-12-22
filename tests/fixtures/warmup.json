@@ -1,0 +1,18 @@
+{
+  "provider": {"name": "Counter-Strike: Global Offensive", "appid": 730, "version": 14169, "steamid": "76561198000000000", "timestamp": 1766400000},
+  "map": {
+    "name": "de_ancient", "mode": "casual", "phase": "warmup", "round": 0,
+    "team_ct": {"score": 0, "consecutive_round_losses": 0, "timeouts_remaining": 0, "matches_won_this_series": 0, "name": "CT", "flag": ""},
+    "team_t": {"score": 0, "consecutive_round_losses": 0, "timeouts_remaining": 0, "matches_won_this_series": 0, "name": "T", "flag": ""}
+  },
+  "player": {
+    "steamid": "76561198000000000", "name": "Player", "observer_slot": 0, "team": "CT", "activity": "playing",
+    "state": {"health": 100, "armor": 0, "helmet": false, "defusekit": false, "flashed": 0, "smoked": 0, "burning": 0, "money": 800, "round_kills": 0, "round_killhs": 0, "round_totaldmg": 0, "equip_value": 0},
+    "match_stats": {"kills": 0, "assists": 0, "deaths": 0, "mvps": 0, "score": 0},
+    "weapons": {
+      "weapon_0": {"name": "weapon_knife", "paintkit": "default", "type": "Knife", "state": "holstered"},
+      "weapon_1": {"name": "weapon_ak47", "paintkit": "default", "type": "Rifle", "state": "active", "ammo_clip": 30, "ammo_clip_max": 30, "ammo_reserve": 90}
+    },
+    "position": "0.0, 0.0, 0.0", "forward": "0.0, 0.0, 1.0"
+  }
+}

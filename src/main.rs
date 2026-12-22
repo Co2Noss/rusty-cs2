@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const APP_TITLE: &str = "RustRPC — CS2 Rich Presence Controller";
+const APP_TITLE: &str = tray::MAIN_TITLE;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TOP_BAR_H: f32 = 64.0;
 const WIN_BUTTON_W: f32 = 46.0;
@@ -80,6 +80,12 @@ struct Options {
     small_text: String,
     #[serde(default)]
     buttons: [ButtonForm; 2],
+    /// Checked parts for the Details line. None = default set from PART_SPECS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    details_parts: Option<Vec<String>>,
+    /// Checked parts for the State line. None = default set from PART_SPECS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    state_parts: Option<Vec<String>>,
 }
 
 impl Default for Options {
@@ -91,6 +97,8 @@ impl Default for Options {
             small_image: String::new(),
             small_text: String::new(),
             buttons: [ButtonForm::default(), ButtonForm::default()],
+            details_parts: None,
+            state_parts: None,
         }
     }
 }
@@ -123,6 +131,145 @@ fn option_buttons(buttons: &[ButtonForm; 2]) -> Vec<ButtonInfo> {
         });
     }
     out
+}
+
+/// Checked part ids for a line: the stored pick, or the default set.
+fn selected_parts(selection: &Option<Vec<String>>, line: engine::CardLine) -> Vec<String> {
+    match selection {
+        Some(ids) => ids.clone(),
+        None => engine::default_parts(line),
+    }
+}
+
+/// Checks or unchecks one part. The first pick stores the full list.
+fn set_part(selection: &mut Option<Vec<String>>, line: engine::CardLine, id: &str, on: bool) {
+    let mut ids = selected_parts(selection, line);
+    ids.retain(|existing| existing != id);
+    if on {
+        ids.push(id.to_string());
+    }
+    *selection = Some(ids);
+}
+
+/// Quick picks for a line: 0 = all parts, 1 = default set, 2 = no parts.
+fn set_all_parts(selection: &mut Option<Vec<String>>, line: engine::CardLine, mode: u8) {
+    *selection = match mode {
+        0 => Some(
+            engine::PART_SPECS
+                .iter()
+                .filter(|spec| spec.line == line)
+                .map(|spec| spec.id.to_string())
+                .collect(),
+        ),
+        2 => Some(Vec::new()),
+        _ => None,
+    };
+}
+
+/// Checkbox list for one card line. Shows the current value of each part from
+/// the live (detected) presence, so a pick is easy to judge. Row label width
+/// is fixed so values line up; long values are cut with the full text on
+/// hover. Two columns keep the list short. Returns true when the selection
+/// changed.
+fn parts_picker(
+    ui: &mut egui::Ui,
+    line: engine::CardLine,
+    selection: &mut Option<Vec<String>>,
+    live: Option<&Presence>,
+    show_stats: bool,
+) -> bool {
+    const LABEL_W: f32 = 130.0;
+    let mut changed = false;
+    let specs: Vec<&engine::PartSpec> = engine::PART_SPECS
+        .iter()
+        .filter(|spec| spec.line == line)
+        .collect();
+    let live_parts: &[engine::CardPart] = match (line, live) {
+        (engine::CardLine::Details, Some(presence)) => &presence.details_parts,
+        (engine::CardLine::State, Some(presence)) => &presence.state_parts,
+        _ => &[],
+    };
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new(match line {
+                engine::CardLine::Details => "Details line",
+                engine::CardLine::State => "State line",
+            })
+            .size(12.0)
+            .strong()
+            .color(TEXT),
+        );
+        ui.add_space(4.0);
+        for (text, mode, hint) in [
+            ("All", 0u8, "Show every part that has data."),
+            ("Default", 1, "Back to the standard set."),
+            ("None", 2, "Show no parts from this line."),
+        ] {
+            if ui.small_button(text).on_hover_text(hint).clicked() {
+                set_all_parts(selection, line, mode);
+                changed = true;
+            }
+        }
+    });
+    // Read the picks after the quick picks so the boxes match them at once.
+    let mut selected = selected_parts(selection, line);
+    let mut row = |ui: &mut egui::Ui, spec: &engine::PartSpec| {
+        let mut on = selected.iter().any(|id| id == spec.id);
+        let mut label = spec.label.to_string();
+        if spec.needs_spectator {
+            label.push_str(" *");
+        }
+        let toggled = ui
+            .allocate_ui_with_layout(
+                egui::vec2(LABEL_W, 18.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.add(egui::Checkbox::new(
+                        &mut on,
+                        egui::RichText::new(label).size(12.5).color(TEXT),
+                    ))
+                    .on_hover_text(spec.hint)
+                    .changed()
+                },
+            )
+            .inner;
+        if toggled {
+            set_part(selection, line, spec.id, on);
+            selected = selected_parts(selection, line);
+            changed = true;
+        }
+        let sample = if spec.id == "kda" && !show_stats {
+            "Off: Show KDA stats is off in Settings".to_string()
+        } else if let Some(part) = live_parts.iter().find(|part| part.id == spec.id) {
+            part.text.clone()
+        } else if live.is_some() {
+            "no data now".to_string()
+        } else {
+            String::new()
+        };
+        if !sample.is_empty() {
+            ui.add(
+                egui::Label::new(egui::RichText::new(&sample).size(11.0).color(FAINT)).truncate(),
+            )
+            .on_hover_text(&sample);
+        }
+    };
+    if ui.available_width() >= 420.0 {
+        let half = specs.len().div_ceil(2);
+        let (left, right) = specs.split_at(half);
+        ui.columns(2, |cols| {
+            for (col, group) in cols.iter_mut().zip([left, right]) {
+                for spec in group {
+                    row(col, spec);
+                }
+            }
+        });
+    } else {
+        for spec in &specs {
+            row(ui, spec);
+        }
+    }
+    changed
 }
 
 fn load_options(path: &Path) -> Options {
@@ -206,6 +353,35 @@ fn find_first_file(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|p| p.is_file()).cloned()
 }
 
+/// Data blocks the shipped `gamestate_integration_rpc.cfg` asks CS2 for.
+const REQUIRED_GSI_BLOCKS: [&str; 15] = [
+    "provider",
+    "map",
+    "map_round_wins",
+    "round",
+    "player_id",
+    "player_state",
+    "player_weapons",
+    "player_match_stats",
+    "tournamentdraft",
+    "bomb",
+    "phase_countdowns",
+    "allplayers_id",
+    "allplayers_state",
+    "allplayers_match_stats",
+    "allplayers_weapons",
+];
+
+/// True when an installed GSI cfg uses this port and asks for every data
+/// block the app reads. Older cfg files keep working, but without the new
+/// fields, so the GUI asks the user to install the current cfg again.
+fn cfg_is_current(text: &str, port: u16) -> bool {
+    text.contains(&format!("127.0.0.1:{port}"))
+        && REQUIRED_GSI_BLOCKS
+            .iter()
+            .all(|block| text.contains(&format!("\"{block}\"")))
+}
+
 /// Find the CS2 `csgo\cfg` folder by checking common Steam library folders.
 fn find_cs2_cfg_dir() -> Option<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -218,7 +394,9 @@ fn find_cs2_cfg_dir() -> Option<PathBuf> {
     for letter in ["C", "D", "E", "F", "G"] {
         roots.push(PathBuf::from(format!("{letter}:\\Steam")));
         roots.push(PathBuf::from(format!("{letter}:\\SteamLibrary")));
-        roots.push(PathBuf::from(format!("{letter}:\\Program Files (x86)\\Steam")));
+        roots.push(PathBuf::from(format!(
+            "{letter}:\\Program Files (x86)\\Steam"
+        )));
     }
 
     let mut libs: Vec<PathBuf> = Vec::new();
@@ -344,10 +522,15 @@ fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 
 fn accent_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.add(
-        egui::Button::new(egui::RichText::new(text).size(13.5).strong().color(ACCENT_DARK))
-            .fill(ACCENT)
-            .corner_radius(egui::CornerRadius::same(8))
-            .min_size(egui::vec2(0.0, 34.0)),
+        egui::Button::new(
+            egui::RichText::new(text)
+                .size(13.5)
+                .strong()
+                .color(ACCENT_DARK),
+        )
+        .fill(ACCENT)
+        .corner_radius(egui::CornerRadius::same(8))
+        .min_size(egui::vec2(0.0, 34.0)),
     )
 }
 
@@ -424,10 +607,7 @@ fn image_option_combo(
                 changed = true;
             }
             for key in asset_choices() {
-                if ui
-                    .selectable_value(value, key.to_string(), key)
-                    .changed()
-                {
+                if ui.selectable_value(value, key.to_string(), key).changed() {
                     changed = true;
                 }
             }
@@ -435,7 +615,12 @@ fn image_option_combo(
     changed
 }
 
-fn image_placeholder(ui: &mut egui::Ui, size: egui::Vec2, radius: u8, label: &str) -> egui::Response {
+fn image_placeholder(
+    ui: &mut egui::Ui,
+    size: egui::Vec2,
+    radius: u8,
+    label: &str,
+) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter().clone();
     painter.rect_filled(
@@ -507,7 +692,11 @@ fn sidebar_row(
         painter.rect_filled(rect, egui::CornerRadius::same(8), CARD);
     }
     if let Some(color) = dot_color {
-        painter.circle_filled(egui::pos2(rect.left() + 10.0, rect.top() + 14.0), 3.5, color);
+        painter.circle_filled(
+            egui::pos2(rect.left() + 10.0, rect.top() + 14.0),
+            3.5,
+            color,
+        );
     }
     painter.text(
         egui::pos2(rect.left() + 22.0, rect.top() + 14.0),
@@ -534,10 +723,8 @@ fn nav_row(
     subtitle: &str,
     selected: bool,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), 50.0),
-        egui::Sense::click(),
-    );
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 50.0), egui::Sense::click());
     let painter = ui.painter().clone();
     if selected {
         painter.rect_filled(
@@ -565,7 +752,11 @@ fn nav_row(
         egui::Align2::LEFT_CENTER,
         title,
         egui::FontId::proportional(13.5),
-        if selected { TEXT } else { Color32::from_rgb(198, 203, 213) },
+        if selected {
+            TEXT
+        } else {
+            Color32::from_rgb(198, 203, 213)
+        },
     );
     painter.text(
         egui::pos2(rect.left() + 46.0, rect.top() + 34.0),
@@ -674,7 +865,11 @@ fn preview_button(ui: &mut egui::Ui, label: &str) {
     let w = ((ui.available_width() - 8.0) / 2.0).max(90.0);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 34.0), egui::Sense::hover());
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, egui::CornerRadius::same(8), Color32::from_rgb(46, 51, 61));
+    painter.rect_filled(
+        rect,
+        egui::CornerRadius::same(8),
+        Color32::from_rgb(46, 51, 61),
+    );
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -777,6 +972,7 @@ impl Default for RouteView {
 }
 
 struct RpcApp {
+    instance_key: String,
     config_path: PathBuf,
     options_path: PathBuf,
     routes_path: PathBuf,
@@ -827,27 +1023,13 @@ struct RpcApp {
 }
 
 impl RpcApp {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, instance_key: String) -> Self {
         setup_style(&cc.egui_ctx);
 
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.to_path_buf()));
-        let cwd_cfg = PathBuf::from("config.json");
-        let config_path = if let Some(arg) = std::env::args().nth(1) {
-            PathBuf::from(arg)
-        } else if cwd_cfg.exists() {
-            cwd_cfg
-        } else if let Some(dir) = &exe_dir {
-            let next_to_exe = dir.join("config.json");
-            if next_to_exe.exists() {
-                next_to_exe
-            } else {
-                cwd_cfg
-            }
-        } else {
-            cwd_cfg
-        };
+        let config_path = resolve_config_path();
         let base_dir = config_path
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -902,6 +1084,7 @@ impl RpcApp {
         );
 
         let mut app = RpcApp {
+            instance_key,
             config_path,
             options_path,
             routes_path,
@@ -950,9 +1133,11 @@ impl RpcApp {
             // eframe shows the window after the first frame; these commands
             // run after that, so the window ends the frame hidden or minimized.
             if app.tray.is_some() {
-                cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                cc.egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Visible(false));
             } else {
-                cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                cc.egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             }
         }
         if app.config_error.is_none() {
@@ -961,14 +1146,14 @@ impl RpcApp {
         app
     }
 
-    /// Re-checks the installed CS2 cfg file and whether it uses the current port.
+    /// Re-checks the installed CS2 cfg file: current port and all data blocks.
     fn refresh_gsi_state(&mut self) {
         let mut present = false;
         let mut matches = false;
         if let Some(dir) = &self.cs2_cfg_dir {
             if let Ok(text) = fs::read_to_string(dir.join("gamestate_integration_rpc.cfg")) {
                 present = true;
-                matches = text.contains(&format!("127.0.0.1:{}", self.config.port));
+                matches = cfg_is_current(&text, self.config.port);
             }
         }
         self.gsi_present = present;
@@ -1064,6 +1249,8 @@ impl RpcApp {
             small_image: option_image_choice(&self.options.small_image),
             small_text: self.options.small_text.trim().to_string(),
             buttons: option_buttons(&self.options.buttons),
+            details_parts: self.options.details_parts.clone(),
+            state_parts: self.options.state_parts.clone(),
         }
     }
 
@@ -1082,6 +1269,8 @@ impl RpcApp {
             small_image: detected.and_then(|d| d.small_image.clone()),
             small_text: detected.and_then(|d| d.small_text.clone()),
             buttons: Vec::new(),
+            details_parts: Vec::new(),
+            state_parts: Vec::new(),
         };
         let mut presence = apply_live_options(&base, &self.live_options());
         let details = self.manual_details.trim();
@@ -1237,59 +1426,57 @@ impl RpcApp {
                         }
                     }
                 }
-                Action::ApplySettings => {
-                    match self.settings_draft.port.trim().parse::<u16>() {
-                        Ok(port) if port > 0 => {
-                            let port_changed = port != self.config.port;
-                            self.config.port = port;
-                            self.config.show_stats = self.settings_draft.show_stats;
-                            self.config.use_art_assets = self.settings_draft.use_art_assets;
-                            self.config.large_image =
-                                self.settings_draft.large_image.trim().to_string();
-                            self.config.close_to_tray = self.settings_draft.close_to_tray;
-                            self.config.minimize_to_tray = self.settings_draft.minimize_to_tray;
-                            self.config.start_minimized = self.settings_draft.start_minimized;
-                            match self.config.save(&self.config_path) {
-                                Ok(()) => {
-                                    self.settings_error = None;
-                                    self.show_settings = false;
-                                    if port_changed {
-                                        self.engine = None;
-                                        self.shared = None;
-                                        self.start_engine();
-                                        if self.engine_error.is_some() {
-                                            self.set_toast(format!(
+                Action::ApplySettings => match self.settings_draft.port.trim().parse::<u16>() {
+                    Ok(port) if port > 0 => {
+                        let port_changed = port != self.config.port;
+                        self.config.port = port;
+                        self.config.show_stats = self.settings_draft.show_stats;
+                        self.config.use_art_assets = self.settings_draft.use_art_assets;
+                        self.config.large_image =
+                            self.settings_draft.large_image.trim().to_string();
+                        self.config.close_to_tray = self.settings_draft.close_to_tray;
+                        self.config.minimize_to_tray = self.settings_draft.minimize_to_tray;
+                        self.config.start_minimized = self.settings_draft.start_minimized;
+                        match self.config.save(&self.config_path) {
+                            Ok(()) => {
+                                self.settings_error = None;
+                                self.show_settings = false;
+                                if port_changed {
+                                    self.engine = None;
+                                    self.shared = None;
+                                    self.start_engine();
+                                    if self.engine_error.is_some() {
+                                        self.set_toast(format!(
                                                 "Settings saved, but the GSI listener on port {port} could not start. See the error banner."
                                             ));
-                                        } else {
-                                            self.set_toast(format!(
+                                    } else {
+                                        self.set_toast(format!(
                                                 "Settings saved. GSI endpoint is now http://127.0.0.1:{port}. Install the GSI config again to use the new port."
                                             ));
-                                        }
-                                    } else {
-                                        if let Some(engine) = &self.engine {
-                                            engine.apply_settings(
-                                                self.config.show_stats,
-                                                self.config.use_art_assets,
-                                                self.config.large_image.clone(),
-                                            );
-                                        } else if self.config_error.is_none() {
-                                            self.start_engine();
-                                        }
-                                        self.set_toast("Settings saved.");
                                     }
-                                    self.sync_tray();
-                                    self.refresh_gsi_state();
+                                } else {
+                                    if let Some(engine) = &self.engine {
+                                        engine.apply_settings(
+                                            self.config.show_stats,
+                                            self.config.use_art_assets,
+                                            self.config.large_image.clone(),
+                                        );
+                                    } else if self.config_error.is_none() {
+                                        self.start_engine();
+                                    }
+                                    self.set_toast("Settings saved.");
                                 }
-                                Err(e) => self.settings_error = Some(e),
+                                self.sync_tray();
+                                self.refresh_gsi_state();
                             }
-                        }
-                        _ => {
-                            self.settings_error =
-                                Some("Port must be a number between 1 and 65535.".to_string())
+                            Err(e) => self.settings_error = Some(e),
                         }
                     }
-                }
+                    _ => {
+                        self.settings_error =
+                            Some("Port must be a number between 1 and 65535.".to_string())
+                    }
+                },
                 Action::InstallCfg => {
                     self.install_gsi_cfg();
                 }
@@ -1324,7 +1511,7 @@ impl RpcApp {
             Ok(()) => {
                 self.refresh_gsi_state();
                 self.gsi_message = Some(format!(
-                    "Installed into {} (port {}). Restart CS2 if it is open.",
+                    "Installed into {} (port {}). Restart CS2 to load the new data blocks.",
                     cfg_dir.display(),
                     self.config.port
                 ));
@@ -1423,7 +1610,12 @@ impl RpcApp {
     // Drawing
     // -----------------------------------------------------------------------
 
-    fn draw_top_bar(&mut self, ctx: &egui::Context, snap: &Option<EngineSnap>, actions: &mut Vec<Action>) {
+    fn draw_top_bar(
+        &mut self,
+        ctx: &egui::Context,
+        snap: &Option<EngineSnap>,
+        actions: &mut Vec<Action>,
+    ) {
         let bar_h = TOP_BAR_H;
         let frame = egui::Frame::new().fill(PANEL);
         egui::TopBottomPanel::top("top_bar")
@@ -1459,7 +1651,12 @@ impl RpcApp {
                     // Logo
                     draw_logo(ui, &self.logo_app, 38.0);
                     ui.add_space(2.0);
-                    ui.label(egui::RichText::new("RustRPC").size(19.0).strong().color(TEXT));
+                    ui.label(
+                        egui::RichText::new("RustRPC")
+                            .size(19.0)
+                            .strong()
+                            .color(TEXT),
+                    );
                     if show_subtitle {
                         ui.label(
                             egui::RichText::new(format!(
@@ -1593,7 +1790,9 @@ impl RpcApp {
                     };
                     ui.label(egui::RichText::new(mem).size(11.0).color(FAINT));
                     ui.add_space(4.0);
-                    if sidebar_row(ui, "Settings", "Port, stats and art options", None, true).clicked() {
+                    if sidebar_row(ui, "Settings", "Port, stats and art options", None, true)
+                        .clicked()
+                    {
                         self.settings_draft = SettingsDraft::from_config(&self.config);
                         self.settings_error = None;
                         self.show_settings = true;
@@ -1602,13 +1801,18 @@ impl RpcApp {
                     let (cfg_dot, cfg_sub) = if self.gsi_installed {
                         (GREEN, "gamestate_integration_rpc.cfg ready".to_string())
                     } else if self.gsi_present {
-                        (AMBER, "CFG uses another port — click to fix".to_string())
+                        (
+                            AMBER,
+                            "CFG is old or uses another port — click to fix".to_string(),
+                        )
                     } else if self.cs2_cfg_dir.is_some() {
                         (AMBER, "CFG not installed — click to set up".to_string())
                     } else {
                         (AMBER, "CFG not found — click to set up".to_string())
                     };
-                    if sidebar_row(ui, "Steam API & CFG Sync", &cfg_sub, Some(cfg_dot), true).clicked() {
+                    if sidebar_row(ui, "Steam API & CFG Sync", &cfg_sub, Some(cfg_dot), true)
+                        .clicked()
+                    {
                         self.gsi_message = None;
                         self.show_gsi = true;
                     }
@@ -1618,14 +1822,15 @@ impl RpcApp {
                         let short: String = err.chars().take(30).collect();
                         (RED, short)
                     } else if let Some(s) = snap {
-                        let port = self.engine.as_ref().map(|e| e.port).unwrap_or(self.config.port);
+                        let port = self
+                            .engine
+                            .as_ref()
+                            .map(|e| e.port)
+                            .unwrap_or(self.config.port);
                         if s.live_active {
                             (
                                 GREEN,
-                                format!(
-                                    "GSI :{port} · {:.1} s ago",
-                                    s.last_gsi_age.unwrap_or(0.0)
-                                ),
+                                format!("GSI :{port} · {:.1} s ago", s.last_gsi_age.unwrap_or(0.0)),
                             )
                         } else {
                             (AMBER, format!("Listening on :{port} — waiting for CS2"))
@@ -1633,19 +1838,35 @@ impl RpcApp {
                     } else {
                         (AMBER, "Engine not started".to_string())
                     };
-                    sidebar_row(ui, "Game Telemetry Integration", &subtitle, Some(dot_color), false);
+                    sidebar_row(
+                        ui,
+                        "Game Telemetry Integration",
+                        &subtitle,
+                        Some(dot_color),
+                        false,
+                    );
                 });
             });
     }
 
-    fn draw_central(&mut self, ctx: &egui::Context, snap: &Option<EngineSnap>, actions: &mut Vec<Action>) {
+    fn draw_central(
+        &mut self,
+        ctx: &egui::Context,
+        snap: &Option<EngineSnap>,
+        actions: &mut Vec<Action>,
+    ) {
         match self.page {
             Page::Rpc => self.draw_rpc_page(ctx, snap, actions),
             Page::Route => self.draw_route_page(ctx),
         }
     }
 
-    fn draw_rpc_page(&mut self, ctx: &egui::Context, snap: &Option<EngineSnap>, actions: &mut Vec<Action>) {
+    fn draw_rpc_page(
+        &mut self,
+        ctx: &egui::Context,
+        snap: &Option<EngineSnap>,
+        actions: &mut Vec<Action>,
+    ) {
         let frame = egui::Frame::new()
             .fill(BG)
             .inner_margin(egui::Margin::symmetric(20, 16));
@@ -1895,11 +2116,7 @@ impl RpcApp {
             return;
         };
         let group = self.route_view.vpn_group.trim().to_string();
-        let args = route::connect_args(if group.is_empty() {
-            None
-        } else {
-            Some(&group)
-        });
+        let args = route::connect_args(if group.is_empty() { None } else { Some(&group) });
         let target = if group.is_empty() {
             "best server".to_string()
         } else {
@@ -2675,7 +2892,12 @@ impl RpcApp {
         }
     }
 
-    fn draw_form(&mut self, ui: &mut egui::Ui, snap: &Option<EngineSnap>, actions: &mut Vec<Action>) {
+    fn draw_form(
+        &mut self,
+        ui: &mut egui::Ui,
+        snap: &Option<EngineSnap>,
+        actions: &mut Vec<Action>,
+    ) {
         let mut options_edited = false;
         let mut text_edited = false;
         let live_active = snap.as_ref().map(|s| s.live_active).unwrap_or(false);
@@ -2711,9 +2933,10 @@ impl RpcApp {
         });
         if self.live_follow {
             if let Some(live) = live_detected {
-                let summary = match &live.state {
-                    Some(state) => format!("{} · {}", live.details, state),
-                    None => live.details.clone(),
+                let shown = apply_live_options(live, &self.live_options());
+                let summary = match &shown.state {
+                    Some(state) => format!("{} · {}", shown.details, state),
+                    None => shown.details.clone(),
                 };
                 egui::Frame::new()
                     .fill(CARD)
@@ -2792,6 +3015,54 @@ impl RpcApp {
                 if text_field(ui, &mut self.manual_state, state_hint).changed() {
                     text_edited = true;
                 }
+
+                ui.add_space(2.0);
+                egui::CollapsingHeader::new(
+                    egui::RichText::new("Card content — pick what shows on the live card")
+                        .size(13.0)
+                        .strong()
+                        .color(TEXT),
+                )
+                .default_open(true)
+                .show(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new(
+                            "Each line joins the checked parts with ·. Values come from CS2 GSI. * = spectator / GOTV data only.",
+                        )
+                        .size(11.0)
+                        .color(FAINT),
+                    );
+                    if !self.live_follow {
+                        ui.label(
+                            egui::RichText::new(
+                                "These picks apply when Live GSI sync is on. Manual text comes from the fields above.",
+                            )
+                            .size(11.0)
+                            .color(AMBER),
+                        );
+                    }
+                    ui.add_space(2.0);
+                    if parts_picker(
+                        ui,
+                        engine::CardLine::Details,
+                        &mut self.options.details_parts,
+                        live_detected,
+                        self.config.show_stats,
+                    ) {
+                        options_edited = true;
+                    }
+                    ui.add_space(4.0);
+                    if parts_picker(
+                        ui,
+                        engine::CardLine::State,
+                        &mut self.options.state_parts,
+                        live_detected,
+                        self.config.show_stats,
+                    ) {
+                        options_edited = true;
+                    }
+                });
+                ui.add_space(4.0);
 
                 field_label(ui, "Timestamps");
                 ui.horizontal(|ui| {
@@ -3381,7 +3652,7 @@ impl RpcApp {
                             } else if self.gsi_present {
                                 (
                                     AMBER,
-                                    "gamestate_integration_rpc.cfg is installed, but not for your current port.",
+                                    "gamestate_integration_rpc.cfg is installed, but old (missing data blocks) or not for your current port.",
                                 )
                             } else {
                                 (AMBER, "gamestate_integration_rpc.cfg is not installed.")
@@ -3428,11 +3699,18 @@ impl RpcApp {
                     );
                     ui.label(
                         egui::RichText::new(format!(
-                            "CS2 sends round data to http://127.0.0.1:{}. You can open that address in a browser to check the status.",
+                            "CS2 sends match, player, bomb and spectator data to http://127.0.0.1:{}. You can open that address in a browser to check the status.",
                             self.config.port
                         ))
                         .size(12.0)
                         .color(MUTED),
+                    );
+                    ui.label(
+                        egui::RichText::new(
+                            "After you install or update the cfg, restart CS2. Without a restart, CS2 sends only the old fields (no HP, weapon, bomb or player state).",
+                        )
+                        .size(11.5)
+                        .color(FAINT),
                     );
                     if self.config.port != engine::DEFAULT_PORT {
                         ui.label(
@@ -3520,8 +3798,10 @@ fn window_button(
             );
         }
         1 if restore => {
-            let back = egui::Rect::from_min_size(egui::pos2(c.x - 2.0, c.y - 5.0), egui::vec2(7.0, 7.0));
-            let front = egui::Rect::from_min_size(egui::pos2(c.x - 5.0, c.y - 2.0), egui::vec2(7.0, 7.0));
+            let back =
+                egui::Rect::from_min_size(egui::pos2(c.x - 2.0, c.y - 5.0), egui::vec2(7.0, 7.0));
+            let front =
+                egui::Rect::from_min_size(egui::pos2(c.x - 5.0, c.y - 2.0), egui::vec2(7.0, 7.0));
             painter.rect_stroke(
                 back,
                 egui::CornerRadius::same(0),
@@ -3573,11 +3853,7 @@ fn status_pill(ui: &mut egui::Ui, connected: bool, last_error: Option<String>) {
             "Connected to Discord (IPC-0)",
         )
     } else {
-        (
-            Color32::from_rgb(45, 36, 18),
-            AMBER,
-            "Waiting for Discord",
-        )
+        (Color32::from_rgb(45, 36, 18), AMBER, "Waiting for Discord")
     };
     let font = egui::FontId::proportional(12.5);
     let text_w = ui.fonts(|f| {
@@ -3662,25 +3938,22 @@ fn setup_style(ctx: &egui::Context) {
     style.spacing.button_padding = egui::vec2(12.0, 7.0);
     style.spacing.interact_size.y = 30.0;
     style.spacing.window_margin = egui::Margin::same(16);
-    style.text_styles.insert(
-        egui::TextStyle::Body,
-        egui::FontId::proportional(13.5),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Button,
-        egui::FontId::proportional(13.0),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Small,
-        egui::FontId::proportional(11.0),
-    );
+    style
+        .text_styles
+        .insert(egui::TextStyle::Body, egui::FontId::proportional(13.5));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
     ctx.set_style(style);
 }
 
 impl eframe::App for RpcApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.request_repaint_after(Duration::from_millis(250));
-        tray::watch_main_window();
+        tray::watch_main_window(&self.instance_key);
 
         // Close button (Alt+F4, taskbar close): hide to the tray when enabled,
         // unless the tray menu itself asked the app to quit.
@@ -3701,14 +3974,16 @@ impl eframe::App for RpcApp {
         self.poll_route(ctx);
         let snap = self.snapshot();
         if self.live_follow {
+            let live_options = self.live_options();
             if let Some(s) = &snap {
                 if s.live_follow && s.live_active {
                     if let Some(live) = &s.live_presence {
-                        // Details and State always show what CS2 detects.
-                        if self.manual_details != live.details {
-                            self.manual_details = live.details.clone();
+                        // Details and State show what CS2 detects, with the picked parts.
+                        let shown = apply_live_options(live, &live_options);
+                        if self.manual_details != shown.details {
+                            self.manual_details = shown.details.clone();
                         }
-                        let state = live.state.clone().unwrap_or_default();
+                        let state = shown.state.clone().unwrap_or_default();
                         if self.manual_state != state {
                             self.manual_state = state;
                         }
@@ -3754,12 +4029,73 @@ fn app_icon() -> std::sync::Arc<egui::IconData> {
     }
 }
 
+/// Finds the config file: the path argument, else `config.json` in the
+/// current folder, else `config.json` next to the exe, else `config.json`
+/// in the current folder.
+fn resolve_config_path() -> PathBuf {
+    let cwd_cfg = PathBuf::from("config.json");
+    if let Some(arg) = std::env::args().nth(1) {
+        return PathBuf::from(arg);
+    }
+    if cwd_cfg.exists() {
+        return cwd_cfg;
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+    {
+        let next_to_exe = dir.join("config.json");
+        if next_to_exe.exists() {
+            return next_to_exe;
+        }
+    }
+    cwd_cfg
+}
+
+/// Makes a stable key for a config file, so a start from the project folder
+/// and a start with the file path as argument find the same running copy.
+/// It names the single-instance mutex and the window property.
+fn instance_key(config_path: &Path) -> String {
+    let full = fs::canonicalize(config_path).unwrap_or_else(|_| {
+        if config_path.is_absolute() {
+            config_path.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .unwrap_or_default()
+                .join(config_path)
+        }
+    });
+    // FNV-1a hash of the lowercased path: Windows paths ignore case, and
+    // the hash is short and has no path characters.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in full.to_string_lossy().to_lowercase().bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
 fn main() -> eframe::Result {
     // Elevated helper mode: apply firewall rules from a plan file, then exit.
     let args: Vec<String> = std::env::args().collect();
     if args.len() >= 3 && args[1] == "--apply-route-plan" {
         std::process::exit(route::run_apply_plan_cli(Path::new(&args[2])));
     }
+    // One RustRPC per config file: a second start opens the window of the
+    // running copy instead of failing on the busy port. The key is the
+    // config file, so this also holds after a port change in Settings.
+    let config_path = resolve_config_path();
+    let key = instance_key(&config_path);
+    let mut instance = tray::claim_instance(&key);
+    if instance.is_none() {
+        if tray::show_running_instance(&key) {
+            return Ok(());
+        }
+        // No window appeared: the running copy may be exiting. Take the
+        // slot if it is free now and start normally.
+        instance = tray::claim_instance(&key);
+    }
+    let _instance = instance;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(APP_TITLE)
@@ -3772,7 +4108,7 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "RustRPC",
         options,
-        Box::new(|cc| Ok(Box::new(RpcApp::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(RpcApp::new(cc, key)))),
     )
 }
 
@@ -3781,12 +4117,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn instance_key_is_stable_for_a_config_path() {
+        let path = std::env::temp_dir().join("rustrpc_instance_key_test.json");
+        fs::write(&path, "{}").unwrap();
+        let key = instance_key(&path);
+        assert_eq!(key.len(), 16);
+        assert!(key.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(key, instance_key(&path));
+        // The same file written with a "." folder part gives the same key.
+        let dotted = std::env::temp_dir()
+            .join(".")
+            .join("rustrpc_instance_key_test.json");
+        assert_eq!(key, instance_key(&dotted));
+        // A missing config file still gives a stable key, different from
+        // the existing file.
+        let missing = std::env::temp_dir().join("rustrpc_missing_key_test.json");
+        let _ = fs::remove_file(&missing);
+        assert_eq!(instance_key(&missing), instance_key(&missing));
+        assert_ne!(key, instance_key(&missing));
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
     fn embedded_logos_load_as_256px_textures() {
         let ctx = egui::Context::default();
         for (name, bytes) in [
-            ("logo_app", &include_bytes!("../assets/logos/rustrpc-app.png")[..]),
-            ("logo_rpc", &include_bytes!("../assets/logos/rpc-presence.png")[..]),
-            ("logo_route", &include_bytes!("../assets/logos/route-options.png")[..]),
+            (
+                "logo_app",
+                &include_bytes!("../assets/logos/rustrpc-app.png")[..],
+            ),
+            (
+                "logo_rpc",
+                &include_bytes!("../assets/logos/rpc-presence.png")[..],
+            ),
+            (
+                "logo_route",
+                &include_bytes!("../assets/logos/route-options.png")[..],
+            ),
         ] {
             let tex = load_logo(&ctx, name, bytes);
             assert_eq!(tex.size(), [256, 256], "{name}");
@@ -3897,5 +4264,80 @@ mod tests {
         assert_eq!(format_elapsed(0), "00:00");
         assert_eq!(format_elapsed(2058), "34:18");
         assert_eq!(format_elapsed(3725), "1:02:05");
+    }
+
+    #[test]
+    fn options_parts_are_backward_compatible() {
+        let path = std::env::temp_dir().join("cs2_rpc_test_options_parts.json");
+        // An old options.json has no parts keys: both stay on the defaults.
+        fs::write(
+            &path,
+            r#"{"show_timer":true,"large_image":"","large_text":"","small_image":"","small_text":"","buttons":[{"label":"","url":""},{"label":"","url":""}]}"#,
+        )
+        .unwrap();
+        let old = load_options(&path);
+        assert_eq!(old.details_parts, None);
+        assert_eq!(old.state_parts, None);
+
+        let mut options = Options::default();
+        options.state_parts = Some(vec!["health".into(), "weapon".into()]);
+        save_options(&path, &options).unwrap();
+        let loaded = load_options(&path);
+        assert_eq!(loaded, options);
+        assert_eq!(
+            loaded.state_parts,
+            Some(vec!["health".to_string(), "weapon".to_string()])
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn part_pick_helpers() {
+        let mut details = None;
+        // None shows the default parts.
+        assert_eq!(
+            selected_parts(&details, engine::CardLine::Details),
+            engine::default_parts(engine::CardLine::Details)
+        );
+        // Turning one part off stores an explicit list.
+        set_part(&mut details, engine::CardLine::Details, "round", false);
+        let picked = selected_parts(&details, engine::CardLine::Details);
+        assert!(!picked.iter().any(|id| id == "round"));
+        assert!(picked.iter().any(|id| id == "map"));
+        assert!(picked.iter().any(|id| id == "score"));
+        // Turning it on again adds it back.
+        set_part(&mut details, engine::CardLine::Details, "round", true);
+        assert!(selected_parts(&details, engine::CardLine::Details)
+            .iter()
+            .any(|id| id == "round"));
+        // All / None / Default.
+        set_all_parts(&mut details, engine::CardLine::Details, 2);
+        assert_eq!(details, Some(Vec::new()));
+        set_all_parts(&mut details, engine::CardLine::Details, 0);
+        let all = selected_parts(&details, engine::CardLine::Details);
+        assert_eq!(
+            all.len(),
+            engine::PART_SPECS
+                .iter()
+                .filter(|spec| spec.line == engine::CardLine::Details)
+                .count()
+        );
+        assert!(all.iter().any(|id| id == "team_names"));
+        set_all_parts(&mut details, engine::CardLine::Details, 1);
+        assert_eq!(details, None);
+    }
+
+    #[test]
+    fn gsi_cfg_has_every_required_block_and_port() {
+        let template = include_str!("../gamestate_integration_rpc.cfg");
+        assert!(cfg_is_current(template, 30120));
+        assert!(!cfg_is_current(template, 30121));
+        // The older short cfg (5 blocks) is reported as not current.
+        let old = r#""uri" "http://127.0.0.1:30120"
+            "data" { "provider" "1" "map" "1" "round" "1" "player_id" "1" "player_match_stats" "1" }"#;
+        assert!(!cfg_is_current(old, 30120));
+        // Missing one new block is enough to report it.
+        let without_weapons = template.replace("\"player_weapons\"", "\"something_else\"");
+        assert!(!cfg_is_current(&without_weapons, 30120));
     }
 }

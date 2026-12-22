@@ -219,7 +219,14 @@ pub fn classify_region(desc: &str, lon: Option<f64>, lat: Option<f64>) -> String
         ),
         (
             "South America",
-            &["Peru", "Chile", "Argentina", "Brazil", "Colombia", "Uruguay"],
+            &[
+                "Peru",
+                "Chile",
+                "Argentina",
+                "Brazil",
+                "Colombia",
+                "Uruguay",
+            ],
         ),
         (
             "Middle East",
@@ -253,7 +260,10 @@ pub fn classify_region(desc: &str, lon: Option<f64>, lat: Option<f64>) -> String
     ];
     let lower = desc.to_lowercase();
     for (region, places) in PLACES {
-        if places.iter().any(|place| lower.contains(&place.to_lowercase())) {
+        if places
+            .iter()
+            .any(|place| lower.contains(&place.to_lowercase()))
+        {
             return region.to_string();
         }
     }
@@ -327,10 +337,7 @@ pub fn ping_all(pops: &[Pop]) -> Vec<(String, Option<u32>)> {
         .enumerate()
         .map(|(i, (code, _))| {
             let ms = results[i].load(Ordering::Relaxed);
-            (
-                code.clone(),
-                if ms == u32::MAX { None } else { Some(ms) },
-            )
+            (code.clone(), if ms == u32::MAX { None } else { Some(ms) })
         })
         .collect()
 }
@@ -426,9 +433,7 @@ pub fn load_state(path: &Path) -> RouteFile {
         .ok()
         .and_then(|text| serde_json::from_str::<RouteFile>(&text).ok())
         .unwrap_or_default();
-    if state.direct_pings.is_empty()
-        && state.vpn_pings.is_empty()
-        && !state.legacy_pings.is_empty()
+    if state.direct_pings.is_empty() && state.vpn_pings.is_empty() && !state.legacy_pings.is_empty()
     {
         state.direct_pings = std::mem::take(&mut state.legacy_pings);
     }
@@ -547,8 +552,8 @@ pub fn run_nordvpn(_exe: &Path, _args: &[String]) -> Result<(), String> {
 /// Parses the public NordVPN country list. Countries without servers are left
 /// out; names are trimmed, sorted and de-duplicated.
 pub fn parse_nordvpn_countries(json: &str) -> Result<Vec<String>, String> {
-    let value: serde_json::Value = serde_json::from_str(json)
-        .map_err(|e| format!("Invalid NordVPN country list: {e}"))?;
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| format!("Invalid NordVPN country list: {e}"))?;
     let list = value
         .as_array()
         .ok_or_else(|| "The NordVPN country list is not a list.".to_string())?;
@@ -898,8 +903,7 @@ pub fn apply_plan(plan: &FirewallPlan) -> Result<(), String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let plan_path =
-        std::env::temp_dir().join(format!("rustrpc-route-plan-{stamp}-{nanos}.json"));
+    let plan_path = std::env::temp_dir().join(format!("rustrpc-route-plan-{stamp}-{nanos}.json"));
     let result_path = result_path_for(&plan_path);
     let text = serde_json::to_string(plan).map_err(|e| e.to_string())?;
     fs::write(&plan_path, text).map_err(|e| format!("Cannot write the route plan: {e}"))?;
@@ -968,8 +972,8 @@ pub fn run_apply_plan_cli(plan_path: &Path) -> i32 {
 
 #[cfg(windows)]
 fn apply_plan_commands(plan_path: &Path) -> Result<(), String> {
-    let text = fs::read_to_string(plan_path)
-        .map_err(|e| format!("Cannot read the route plan: {e}"))?;
+    let text =
+        fs::read_to_string(plan_path).map_err(|e| format!("Cannot read the route plan: {e}"))?;
     let plan: FirewallPlan =
         serde_json::from_str(&text).map_err(|e| format!("Invalid route plan: {e}"))?;
     validate_plan(&plan)?;
@@ -1179,7 +1183,11 @@ mod win {
             addresses: *mut IpAdapterAddresses,
             size: *mut u32,
         ) -> u32;
-        pub fn GetBestRoute(dest_addr: u32, source_addr: u32, best_route: *mut MibIpforwardRow) -> u32;
+        pub fn GetBestRoute(
+            dest_addr: u32,
+            source_addr: u32,
+            best_route: *mut MibIpforwardRow,
+        ) -> u32;
     }
 
     #[repr(C)]
@@ -1231,9 +1239,7 @@ fn http_get(url: &str) -> Result<String, String> {
         Some(i) => (&rest[..i], &rest[i..]),
         None => (rest, "/"),
     };
-    let wide = |text: &str| -> Vec<u16> {
-        text.encode_utf16().chain(std::iter::once(0)).collect()
-    };
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain(std::iter::once(0)).collect() };
     let host_w = wide(host);
     let path_w = wide(path);
     let verb_w = wide("GET");
@@ -1267,15 +1273,8 @@ fn http_get(url: &str) -> Result<String, String> {
             return Err("Cannot create the web request.".to_string());
         }
         let fetched = (|| -> Result<String, String> {
-            if win::WinHttpSendRequest(
-                request,
-                std::ptr::null(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                0,
-                0,
-            ) == 0
+            if win::WinHttpSendRequest(request, std::ptr::null(), 0, std::ptr::null_mut(), 0, 0, 0)
+                == 0
             {
                 return Err("Cannot send the web request.".to_string());
             }
@@ -1468,26 +1467,35 @@ mod tests {
 
     #[test]
     fn classifies_regions_from_places_then_coordinates() {
-        assert_eq!(classify_region("Dallas (Texas)", None, None), "North America");
         assert_eq!(
-            classify_region("Warsaw (Poland)", None, None),
-            "Europe"
+            classify_region("Dallas (Texas)", None, None),
+            "North America"
         );
-        assert_eq!(
-            classify_region("Mumbai (India)", None, None),
-            "Asia"
-        );
+        assert_eq!(classify_region("Warsaw (Poland)", None, None), "Europe");
+        assert_eq!(classify_region("Mumbai (India)", None, None), "Asia");
         // "Indiana" must not match "India".
         assert_eq!(
             classify_region("Indianapolis (Indiana)", None, None),
             "North America"
         );
         assert_eq!(classify_region("Sydney (Australia)", None, None), "Oceania");
-        assert_eq!(classify_region("Dubai (United Arab Emirates)", None, None), "Middle East");
-        assert_eq!(classify_region("Sao Paulo (Brazil)", None, None), "South America");
-        assert_eq!(classify_region("Johannesburg (South Africa)", None, None), "Africa");
+        assert_eq!(
+            classify_region("Dubai (United Arab Emirates)", None, None),
+            "Middle East"
+        );
+        assert_eq!(
+            classify_region("Sao Paulo (Brazil)", None, None),
+            "South America"
+        );
+        assert_eq!(
+            classify_region("Johannesburg (South Africa)", None, None),
+            "Africa"
+        );
         // Unknown name: fall back to coordinates, or Other without them.
-        assert_eq!(classify_region("Mystery POP", Some(4.9), Some(52.37)), "Europe");
+        assert_eq!(
+            classify_region("Mystery POP", Some(4.9), Some(52.37)),
+            "Europe"
+        );
         assert_eq!(classify_region("Mystery POP", None, None), "Other");
     }
 
@@ -1623,11 +1631,20 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(!text.contains("\"pings\""));
         let _ = fs::remove_file(&path);
-        assert_eq!(load_state(Path::new("missing_route_state.json")).blocked.len(), 0);
+        assert_eq!(
+            load_state(Path::new("missing_route_state.json"))
+                .blocked
+                .len(),
+            0
+        );
         // Files from older versions stored one ping map with no mode; it is
         // read as Direct pings and is not written back.
         let old = std::env::temp_dir().join("rustrpc_route_test_old_state.json");
-        fs::write(&old, r#"{"blocked":["fra"],"applied":[],"pings":{"fra":23}}"#).unwrap();
+        fs::write(
+            &old,
+            r#"{"blocked":["fra"],"applied":[],"pings":{"fra":23}}"#,
+        )
+        .unwrap();
         let loaded = load_state(&old);
         assert_eq!(loaded.blocked, vec!["fra".to_string()]);
         assert_eq!(loaded.direct_pings.get("fra"), Some(&23));
@@ -1641,7 +1658,11 @@ mod tests {
         let none = pick_vpn_state(
             &[
                 (5, "Ethernet", "Intel(R) Ethernet Controller (3) I225-V"),
-                (1, "Loopback Pseudo-Interface 1", "Software Loopback Interface 1"),
+                (
+                    1,
+                    "Loopback Pseudo-Interface 1",
+                    "Software Loopback Interface 1",
+                ),
             ],
             Some(5),
         );
@@ -1670,7 +1691,11 @@ mod tests {
         // default route.
         let picked = pick_vpn_state(
             &[
-                (9, "Local Area Connection 3", "TAP-NordVPN Windows Adapter V9"),
+                (
+                    9,
+                    "Local Area Connection 3",
+                    "TAP-NordVPN Windows Adapter V9",
+                ),
                 (12, "NordLynx", "NordLynx Tunnel"),
             ],
             Some(12),
@@ -1738,7 +1763,10 @@ mod tests {
             "Ethernet",
             "Intel(R) Ethernet Controller (3) I225-V"
         ));
-        assert!(!is_nordvpn_adapter("Wi-Fi", "Intel(R) Wi-Fi 6E AX211 160MHz"));
+        assert!(!is_nordvpn_adapter(
+            "Wi-Fi",
+            "Intel(R) Wi-Fi 6E AX211 160MHz"
+        ));
         assert_eq!(nordvpn_protocol("NordLynx", "WireGuard Tunnel"), "NordLynx");
         assert_eq!(
             nordvpn_protocol("x", "TAP-NordVPN Windows Adapter V9"),
@@ -1783,11 +1811,17 @@ mod tests {
             countries.len(),
             &countries[..3.min(countries.len())]
         );
-        assert!(countries.len() > 50, "too few countries: {}", countries.len());
+        assert!(
+            countries.len() > 50,
+            "too few countries: {}",
+            countries.len()
+        );
         assert!(exe.is_some(), "NordVPN app not found");
         assert!(!adapters.is_empty(), "no up adapters were listed");
         assert!(
-            adapters.iter().any(|a| a.name.eq_ignore_ascii_case("Ethernet")),
+            adapters
+                .iter()
+                .any(|a| a.name.eq_ignore_ascii_case("Ethernet")),
             "the Ethernet adapter was not listed"
         );
     }

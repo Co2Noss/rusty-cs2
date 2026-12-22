@@ -1,0 +1,143 @@
+name: Windows build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test cs2-rpc.exe
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Run tests
+        run: cargo test --release --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked
+
+      - name: Upload cs2-rpc.exe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cs2-rpc-windows-x64
+          path: target/release/cs2-rpc.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download cs2-rpc.exe
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cs2-rpc-windows-x64
+          path: release
+
+      - name: Add config files to release assets
+        run: cp gamestate_integration_rpc.cfg config.example.json release/
+
+      - name: Create GitHub Release
+        id: publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [[ -z "$version" ]]; then
+            echo "Could not read the package version from Cargo.toml." >&2
+            exit 1
+          fi
+          tag="v${version}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          assets=(cs2-rpc.exe gamestate_integration_rpc.cfg config.example.json)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            existing="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+            for asset in "${assets[@]}"; do
+              if ! grep -Fxq "$asset" <<< "$existing"; then
+                gh release upload "$tag" "release/$asset"
+              fi
+            done
+            echo "Release $tag already exists. Checked assets."
+            exit 0
+          fi
+          gh release create "$tag" \
+            release/cs2-rpc.exe \
+            release/gamestate_integration_rpc.cfg \
+            release/config.example.json \
+            --target "$GITHUB_SHA" \
+            --title "RustRPC $tag" \
+            --generate-notes
+
+  virustotal:
+    name: Record VirusTotal scan
+    needs: release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Test VirusTotal release script
+        run: python3 .github/scripts/test_virustotal_release.py
+
+      - name: Download released cs2-rpc.exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p release
+          gh release download "${{ needs.release.outputs.tag }}" --pattern cs2-rpc.exe --dir release --clobber
+
+      - name: Upload to VirusTotal and update README
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          python3 .github/scripts/virustotal_release.py \
+            --asset release/cs2-rpc.exe \
+            --tag "${{ needs.release.outputs.tag }}" \
+            --readme README.md
+
+      - name: Commit README scan result
+        shell: bash
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "README already has the current VirusTotal result."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Record VirusTotal scan for ${{ needs.release.outputs.tag }}"
+          git pull --rebase origin main
+          git push origin HEAD:main

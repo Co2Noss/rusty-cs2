@@ -1,6 +1,6 @@
 [package]
 name = "cs2-rpc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Counter-Strike 2 Discord Rich Presence controller with GSI and GUI"
 

@@ -1,0 +1,36 @@
+{
+  "provider": {"name": "Counter-Strike: Global Offensive", "appid": 730, "version": 14169, "steamid": "76561198000000000", "timestamp": 1766400200},
+  "map": {
+    "name": "de_nuke", "mode": "competitive", "phase": "live", "round": 5,
+    "team_ct": {"score": 3, "consecutive_round_losses": 1, "timeouts_remaining": 2, "matches_won_this_series": 1, "name": "Team Spirit", "flag": "RU"},
+    "team_t": {"score": 2, "consecutive_round_losses": 2, "timeouts_remaining": 3, "matches_won_this_series": 0, "name": "FaZe Clan", "flag": "DE"},
+    "num_matches_to_win_series": 2,
+    "round_wins": {"1": "ct_win_elimination", "2": "t_win_bomb", "3": "ct_win_defuse", "4": "t_win_elimination", "5": "ct_win_time"}
+  },
+  "round": {"phase": "live", "bomb": "planted"},
+  "player": {"steamid": "76561198000000000", "name": "Observer", "observer_slot": 9, "activity": "playing", "spectarget": "76561198000000001", "position": "0.0, 0.0, 0.0", "forward": "0.0, 0.0, 1.0"},
+  "allplayers": {
+    "76561198000000001": {
+      "name": "donk", "observer_slot": 0, "team": "CT", "activity": "playing",
+      "state": {"health": 64, "armor": 100, "helmet": true, "defusekit": true, "flashed": 0, "smoked": 0, "burning": 0, "money": 150, "round_kills": 1, "round_killhs": 1, "round_totaldmg": 100, "equip_value": 6300},
+      "match_stats": {"kills": 8, "assists": 1, "deaths": 4, "mvps": 2, "score": 19},
+      "weapons": {
+        "weapon_0": {"name": "weapon_knife", "paintkit": "default", "type": "Knife", "state": "holstered"},
+        "weapon_1": {"name": "weapon_usp_silencer", "paintkit": "default", "type": "Pistol", "state": "holstered", "ammo_clip": 12, "ammo_clip_max": 12, "ammo_reserve": 24},
+        "weapon_2": {"name": "weapon_m4a1_silencer", "paintkit": "default", "type": "Rifle", "state": "active", "ammo_clip": 17, "ammo_clip_max": 20, "ammo_reserve": 40}
+      }
+    },
+    "76561198000000002": {
+      "name": "karrigan", "observer_slot": 5, "team": "T", "activity": "playing",
+      "state": {"health": 100, "armor": 100, "helmet": true, "defusekit": false, "flashed": 0, "smoked": 0, "burning": 0, "money": 300, "round_kills": 0, "round_killhs": 0, "round_totaldmg": 0, "equip_value": 3000},
+      "match_stats": {"kills": 3, "assists": 2, "deaths": 3, "mvps": 0, "score": 8},
+      "weapons": {
+        "weapon_0": {"name": "weapon_knife", "paintkit": "default", "type": "Knife", "state": "holstered"},
+        "weapon_1": {"name": "weapon_ak47", "paintkit": "default", "type": "Rifle", "state": "active", "ammo_clip": 30, "ammo_clip_max": 30, "ammo_reserve": 90}
+      }
+    }
+  },
+  "bomb": {"state": "planted", "position": "-100.0, 200.0, 10.0", "player": "76561198000000002", "countdown": "34.2"},
+  "phase_countdowns": {"phase": "bomb", "phase_ends_in": "34.2"},
+  "tournamentdraft": {"state": "side_pick", "event_id": "1", "stage_id": "2", "first_team_name": "Team Spirit", "second_team_name": "FaZe Clan", "event": "IEM Cologne", "stage": "Group Stage"}
+}

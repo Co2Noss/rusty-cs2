@@ -1,0 +1,15 @@
+{
+  "provider": {"name": "Counter-Strike: Global Offensive", "appid": 730, "version": 14169, "steamid": "76561198000000000", "timestamp": 1766400080},
+  "map": {
+    "name": "de_dust2", "mode": "premier", "phase": "live", "round": 21,
+    "team_ct": {"score": 10, "consecutive_round_losses": 0, "timeouts_remaining": 2, "matches_won_this_series": 0, "name": "CT", "flag": ""},
+    "team_t": {"score": 11, "consecutive_round_losses": 0, "timeouts_remaining": 3, "matches_won_this_series": 0, "name": "T", "flag": ""},
+    "num_matches_to_win_series": 0
+  },
+  "round": {"phase": "over", "bomb": "exploded", "win_team": "T"},
+  "player": {
+    "steamid": "76561198000000000", "name": "Player", "clan": "", "observer_slot": 1, "team": "T", "activity": "playing",
+    "weapons": {},
+    "match_stats": {"kills": 21, "assists": 4, "deaths": 16, "mvps": 3, "score": 58}
+  }
+}

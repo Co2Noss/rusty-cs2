@@ -1,8 +1,15 @@
 # Build output and the built app (local files)
 /target/
 /cs2-rpc.exe
+/_site/
 __pycache__/
 *.pyc
+
+# Website: raw captures and local logs
+/docs/screenshots/raw/
+*.log
+.env
+.env.*
 
 # Local config and saved state (machine-specific)
 /config.json

@@ -1,0 +1,48 @@
+{
+  "repo": "Co2Noss/rusty-cs2",
+  "siteUrl": "",
+  "links": {
+    "sponsor": ""
+  },
+  "screenshotsOrder": [],
+  "screenshots": {},
+  "features": {
+    "Live CS2 presence": {
+      "icon": "radio",
+      "summary": "Shows the map, round, score, side, mode, phase, bomb state, HP, weapon, and match stats in Discord through the local Discord app, with a Live Preview in the window."
+    },
+    "Card content picker": {
+      "icon": "list",
+      "summary": "Pick from 27 parts for the Details and State lines. Each checkbox shows the current CS2 value beside it, and your picks are saved to options.json."
+    },
+    "One-click GSI config install": {
+      "icon": "wrench",
+      "summary": "Finds your CS2 cfg folder, copies the GSI .cfg file with your port, and flags an old or missing file."
+    },
+    "Route Options": {
+      "icon": "route",
+      "summary": "Lists Valve relay regions, pings them all, and blocks far relays with outbound Windows Firewall rules so matchmaking picks closer servers."
+    },
+    "NordVPN comparison": {
+      "icon": "globe",
+      "summary": "Uses your installed NordVPN app to compare Direct and VPN pings for each relay, per connection mode."
+    },
+    "Map art and team badges": {
+      "icon": "image",
+      "summary": "13 Discord art assets for the maps, team sides, and the Premier mode, with a Live Preview and Auto or fixed image picks."
+    },
+    "Settings, tray, and single instance": {
+      "icon": "monitor",
+      "summary": "Choose the port, KDA stats, art assets, and tray behavior. A second launch opens the window of the running copy."
+    },
+    "Python command-line version": {
+      "icon": "terminal",
+      "summary": "A small command-line client that shares config.json and the GSI .cfg file with the Rust app."
+    },
+    "Privacy and network use": {
+      "icon": "lock",
+      "summary": "No analytics, telemetry, ads, or auto-update. The app talks only to Steam relays, NordVPN's country list, localhost GSI, and the local Discord app."
+    }
+  },
+  "media": {}
+}
