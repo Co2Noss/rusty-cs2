@@ -177,7 +177,7 @@ around a rule.
 | `.github/workflows/test-build-scan.yml` | Manual `workflow_dispatch` on `main` only: builds release-profile variants (`stripped`, `no-strip`, `no-lto`), uploads each `cs2-rpc.exe` to VirusTotal with `VT_API_KEY`, prints counts, flagging engines, and SHA-256 to the log and step summary. Never publishes releases and never edits `README.md`. |
 | `.github/workflows/pages.yml` | Builds and deploys the website: runs `node site/test_readme.mjs` and `node site/build.mjs`, uploads the `_site` Pages artifact, and deploys with the official Pages actions only when `gh api repos/<repo>/pages` reports `build_type` `workflow` (GitHub Actions source; Pages is enabled for this public repo, and if it is off or uses a branch source the deploy job is skipped and the build still stays green). Uses only the built-in `GITHUB_TOKEN`. Do not change repository visibility to enable Pages. |
 | `.github/scripts/virustotal_release.py`, `virustotal_test_scan.py`, `test_virustotal_release.py` | Stdlib-only Python: VirusTotal upload, analysis polling, flagging-engine lookup, README result, chart, and engine table update between the `<!-- virustotal:start -->` / `<!-- virustotal:end -->` markers, test-build variant scans, and offline tests. Read the key only from `VT_API_KEY`; never print, log, or commit it. Upload only the released `cs2-rpc.exe` or workflow-built test variants. Poll within public API limits, reuse the recorded result for an unchanged SHA-256 (retag only), never hide a failed or flagged scan, show real counts as a Mermaid pie chart and flagging engines with escaped trimmed labels, and never present a finding label as a confirmed malware family. Keep tests offline and deterministic. |
-| `README.md` | User documentation. Keep claims true: GSI does not report matchmaking; `team_spec` and `Rush` are best guesses; the GSI safety section states documented facts and cites sources, and must not claim an official Valve no-ban guarantee. Keep exactly one `virustotal:start` and one `virustotal:end` marker. Keep the Website and release sections aligned with `site/` and `.github/workflows/`. |
+| `README.md` | User documentation. Keep claims true: GSI does not report matchmaking; `team_spec` and `Rush` are best guesses; the GSI safety section states documented facts and cites sources, must not claim an official Valve no-ban guarantee, and must not present RustRPC as intended for event organizers, broadcasts, or tournaments. Keep exactly one `virustotal:start` and one `virustotal:end` marker. Keep the Website and release sections aligned with `site/` and `.github/workflows/`. |
 | `CONTRIBUTING.md`, `LICENSE` | Contribution guide linked from the site, and the GNU GPL v3 text. Do not edit `LICENSE`. |
 
 Invariants:
@@ -270,8 +270,7 @@ Invariants:
   `live_fetch_and_ping` and `live_vpn_detection` ignored by default.
 - Update `README.md` when behavior, files, config keys, UI, or commands
   change. Keep its claims true (for example: GSI does not report matchmaking;
-  `team_spec` and `Rush` are best guesses; the GSI safety section states only
-  what the cited Valve sources say and does not claim a Valve ban guarantee).
+  `team_spec` and `Rush` are best guesses; the GSI safety section states only what the cited Valve sources say, does not claim a Valve ban guarantee, and describes RustRPC as a personal tool, not an event or tournament tool).
 
 ## 7. How to build, test, and deploy
 
