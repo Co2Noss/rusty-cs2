@@ -132,7 +132,21 @@ Or grab the latest `cs2-rpc.exe` from the [Releases page](https://github.com/Co2
 The release workflow uploads each new `cs2-rpc.exe` to VirusTotal and updates the result, chart, and engine table below. If the executable hash has not changed, it keeps the recorded result and only updates the release tag.
 
 <!-- virustotal:start -->
-No release scan is recorded yet. The release workflow fills in this section after the first release.
+Latest release **v0.3.0**: VirusTotal reports **1 malicious and 0 suspicious detections out of 74 engines** for `cs2-rpc.exe` (69 undetected, 4 type-unsupported; scanned 2026-12-22). [View the VirusTotal report](https://www.virustotal.com/gui/file/49df916d01e48feb0eda23f0d2554eb984238c0ae6e83d6ac74e9e673e53e766).
+
+```mermaid
+pie showData
+    title VirusTotal engine results
+    "Undetected" : 69
+    "Type unsupported" : 4
+    "Malicious" : 1
+```
+
+| Engine | Verdict | Finding label |
+| --- | --- | --- |
+| APEX | Malicious | `Malicious` |
+
+Finding labels are copied from VirusTotal. A label is that engine's own finding name, not a confirmed malware family.
 <!-- virustotal:end -->
 
 The chart counts every engine report VirusTotal returned. The table lists the engines that marked the file malicious or suspicious, and the finding label each one used. A finding label is that engine's own name for the file, not a confirmed malware family. Some engines flag small unsigned Rust executables without a code-signing certificate; check the report link for the current result.
